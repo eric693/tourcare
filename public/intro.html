@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TourCare 旅遊包車營運管理系統｜系統介紹</title>
+<meta name="description" content="給旅行社與包車行的營運管理系統：派車衝突偵測、司機工時法遵、出國團護照與領隊檢查、成團盈虧試算、代收轉付與營業稅、契約退費試算。">
+<style>
+:root{
+  --primary:#0f6e6e; --primary-dark:#0a5252; --primary-light:#e3f2f1;
+  --accent:#e07b39; --ink:#172b2b; --body:#3d5252; --muted:#7a8f8f;
+  --line:#dfe8e7; --bg:#f6f9f9; --card:#fff;
+  --danger:#c0392b; --danger-bg:#fdecea; --ok:#1e8e3e; --ok-bg:#e6f4ea;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--body);line-height:1.75;font-size:16px;-webkit-text-size-adjust:100%}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+h1,h2,h3,h4{color:var(--ink);line-height:1.35}
+a{color:var(--primary)}
+
+/* 首屏 */
+.hero{background:linear-gradient(160deg,#13322f 0%,#0f6e6e 100%);color:#e6f2f1;padding:64px 0 56px}
+.hero h1{color:#fff;font-size:38px;letter-spacing:-.5px}
+.hero .tag{display:inline-block;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);
+  padding:4px 14px;border-radius:20px;font-size:13px;margin-bottom:18px}
+.hero .lead{font-size:19px;margin-top:14px;max-width:760px;color:#cfe4e2}
+.hero .cta{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;background:var(--accent);color:#fff;padding:11px 26px;border-radius:8px;
+  text-decoration:none;font-weight:600;font-size:15px}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff}
+.hero .facts{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;max-width:820px}
+.hero .facts div{background:rgba(255,255,255,.08);border-radius:10px;padding:14px 16px}
+.hero .facts b{display:block;color:#fff;font-size:24px;line-height:1.2}
+.hero .facts span{font-size:13px;color:#b9d6d3}
+
+section{padding:56px 0}
+section.alt{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.eyebrow{color:var(--primary);font-size:13px;font-weight:700;letter-spacing:2px;margin-bottom:8px}
+section > .wrap > h2{font-size:27px;margin-bottom:10px}
+section > .wrap > .sub{color:var(--muted);margin-bottom:32px;max-width:760px}
+
+/* 痛點對照 */
+.pains{display:grid;gap:16px}
+.pain{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  display:grid;grid-template-columns:1fr 1fr}
+section.alt .pain{background:var(--bg)}
+.pain > div{padding:20px 22px}
+.pain .before{border-right:1px solid var(--line);background:var(--danger-bg)}
+.pain .before h4{color:var(--danger);font-size:15px;margin-bottom:6px}
+.pain .before h4::before{content:"⛔ ";}
+.pain .after h4{color:var(--ok);font-size:15px;margin-bottom:6px}
+.pain .after h4::before{content:"✓ ";}
+.pain p{font-size:14.5px;margin:0}
+.pain .where{display:inline-block;margin-top:10px;font-size:12px;color:var(--muted);
+  background:var(--primary-light);color:var(--primary-dark);padding:2px 10px;border-radius:20px}
+
+/* 模組 */
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.mod{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+section.alt .mod{background:var(--bg)}
+.mod h3{font-size:16px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.mod h3 em{font-style:normal;font-size:12px;font-weight:400;color:#fff;background:var(--primary);
+  padding:2px 9px;border-radius:20px}
+.mod ul{margin:12px 0 0 0;padding-left:18px;font-size:14.5px}
+.mod li{margin-bottom:5px}
+.mod li strong{color:var(--ink)}
+
+/* 流程 */
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;counter-reset:s}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;position:relative}
+section.alt .step{background:var(--bg)}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-14px;left:18px;
+  width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.step h4{margin:10px 0 6px;font-size:15px}
+.step p{font-size:14px;margin:0}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--card);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden}
+section.alt .tbl{background:var(--bg)}
+.tbl th{background:var(--primary-light);color:var(--primary-dark);text-align:left;padding:11px 16px;font-size:13.5px}
+.tbl td{padding:11px 16px;border-top:1px solid var(--line);vertical-align:top}
+.tbl td:first-child{white-space:nowrap;color:var(--ink);font-weight:600}
+.scroll{overflow-x:auto}
+
+.note{background:var(--primary-light);border-left:4px solid var(--primary);padding:16px 20px;
+  border-radius:0 8px 8px 0;font-size:14.5px;margin-top:24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:4px 14px;font-size:13px}
+section.alt .chip{background:var(--bg)}
+
+footer{background:#13322f;color:#9dc3c2;padding:36px 0;font-size:14px}
+footer a{color:#cfe4e2}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+
+@media(max-width:720px){
+  .hero h1{font-size:28px}.hero .lead{font-size:16.5px}
+  .pain{grid-template-columns:1fr}
+  .pain .before{border-right:none;border-bottom:1px solid var(--line)}
+  section{padding:40px 0}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">旅行社 ・ 包車行 ・ 遊覽車業</span>
+    <h1>TourCare 旅遊包車營運管理系統</h1>
+    <p class="lead">
+      派車、帶團、收錢之外，這一行真正會出事的是那些「沒有人在盯」的地方：
+      重複派車、司機超時、護照效期不足、旅責險漏保、出國團沒派領隊、成團人數不夠還硬出。
+      TourCare 把這些變成系統在你按下儲存那一刻就會擋下來的檢查。
+    </p>
+    <div class="cta">
+      <a class="btn" href="/">進入系統</a>
+      <a class="btn ghost" href="#modules">看功能模組</a>
+    </div>
+    <div class="facts">
+      <div><b>5 道</b><span>派車前自動閘門</span></div>
+      <div><b>4 項</b><span>司機工時法規檢核</span></div>
+      <div><b>22 個</b><span>可逐一授權的模組</span></div>
+      <div><b>國內外</b><span>包車、團體、出國團通用</span></div>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">WHY</div>
+    <h2>不是把紙本搬上電腦，是把「每次出錯都很貴」的事變成系統會擋</h2>
+    <p class="sub">
+      這一行的損失很少來自算錯小錢，而是來自出發當天早上才發現的那一件事。
+      下面每一列的左邊都是真實會發生、而且已經發生過的狀況。
+    </p>
+
+    <div class="pains">
+      <div class="pain">
+        <div class="before"><h4>同一台車被派兩趟</h4>
+          <p>出車當天早上才發現撞車，臨時外調一台，成本吃掉整趟利潤，客人還先不高興了。</p></div>
+        <div class="after"><h4>存檔前就擋下來</h4>
+          <p>建立派車單時即時比對所有現有安排，時間重疊直接標成「衝突」，連前後兩趟之間的周轉緩衝不夠都會提醒。真要硬排得再確認一次，而且會寫進稽核軌跡。
+          <span class="where">派車單 ・ 派車看板</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>司機連續開了十個小時</h4>
+          <p>調度員手邊沒有任何工具，只能憑印象「他昨天應該有休到」。被公路主管機關抽查就是罰款，出事故時更是責任與理賠的關鍵。</p></div>
+        <div class="after"><h4>四項法規門檻自動檢核</h4>
+          <p>連續駕車 4 小時、每日駕車 10 小時、班間休息 10 小時、連續出勤 6 日。排班當下就預警，事後有逐日明細可稽核。門檻是設定值，函釋變動時改設定就好。
+          <span class="where">司機工時檢核</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>旅客護照剩四個月</h4>
+          <p>出發當天早上六點在機場櫃檯，航空公司拒絕辦理登機。整團走不了，責任全在旅行社。</p></div>
+        <div class="after"><h4>出團前兩個月就跳出來</h4>
+          <p>出國團的名冊會檢查護照號碼、護照效期（須距回國日六個月以上，可調）、英文姓名與簽證狀態，儀表板直接列出是哪一位、哪一天到期。
+          <span class="where">訂單與旅客 ・ 營運儀表板</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>旅責險忘了保</h4>
+          <p>出團前一晚才想起來，名冊還缺兩個人的身分證字號，保險公司當然退件。</p></div>
+        <div class="after"><h4>未投保清單＋一鍵產名冊</h4>
+          <p>出團前 30 天內沒有任何一張已投保保單的訂單會被列出來，並標示名冊缺幾個人、缺哪些欄位。名冊直接匯出 CSV 給保險公司，保額不足法定最低也會標紅。
+          <span class="where">保險與投保名冊</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>出國團沒派領隊</h4>
+          <p>旅行業管理規則明定出國旅遊團體應派遣領隊隨團服務。沒派不是「還沒安排」，是違規。</p></div>
+        <div class="after"><h4>標記為出國團就會盯著</h4>
+          <p>梯次勾了「出國團」而沒指派領隊，梯次清單、梯次詳情與儀表板三個地方都會提醒，直到派了為止。
+          <span class="where">出團梯次</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>這團到底出不出？</h4>
+          <p>成團門檻是憑感覺訂的。湊到門檻就出，出完才發現是賠的。</p></div>
+        <div class="after"><h4>算出盈虧平衡人數</h4>
+          <p>成本分「固定／每人／每房」三種基礎，自動回推盈虧平衡人數，並列出各人數情境的毛利。成團門檻若低於平衡點，系統會明講「照門檻出團會虧多少」。
+          <span class="where">出團梯次</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>整筆團費當營業額報稅</h4>
+          <p>住宿、門票、機票這些是替旅客代收轉付的，不該列營業額。報錯就是多繳一大筆，或反過來變成短漏報。</p></div>
+        <div class="after"><h4>代收轉付與服務費分離</h4>
+          <p>成本明細勾了「代收轉付」，系統就推算出這張單的代收轉付金額，逐張人工確認後產出銷項、進項與應納稅額試算。
+          <span class="where">營業稅試算</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>旅客要解約，退多少？</h4>
+          <p>每次翻契約手算，客人不服氣，各說各話。</p></div>
+        <div class="after"><h4>依定型化契約級距自動算</h4>
+          <p>國內／國外兩套級距內建（可改），輸入解約日就算出違約金、已支付不可退費用、應退金額，並把計算依據寫成一句話 —— 直接給客人看。
+          <span class="where">解約退費試算</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>行照過期還是把車開出去了</h4>
+          <p>被開單才想起來。強制險過期出事，理賠也有麻煩。</p></div>
+        <div class="after"><h4>七張證照集中盯，過期就擋派車</h4>
+          <p>車輛四項（行照、定檢、強制險、第三人責任險）、人員三項（職業駕照、執業登記證、體檢），過期的直接讓派車過不了關。
+          <span class="where">證照到期總表</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>團結束才知道賺賠</h4>
+          <p>車、房、餐、門票、機票散在各處，司機的過路費停車費油錢又是另一本帳。</p></div>
+        <div class="after"><h4>成本掛在單上，毛利即時算</h4>
+          <p>供應商成本與派車單的現場代墊一起計入，團體成本按人數分攤回每張報名單。國外成本可用外幣報價，系統依匯率換算台幣入帳並保留原幣紀錄。
+          <span class="where">營運損益 ・ 成本與應付</span></p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="modules">
+  <div class="wrap">
+    <div class="eyebrow">MODULES</div>
+    <h2>22 個模組，可以逐一授權給不同職位</h2>
+    <p class="sub">
+      每個帳號勾選哪些模組看得到，還可以再設成「唯讀」—— 看得到但改不了。
+      伺服器端一併把關，不是只把按鈕藏起來。每一頁都有內建的操作說明，
+      而且都能篩選、搜尋、編輯。
+    </p>
+
+    <div class="mods">
+      <div class="mod">
+        <h3>每日作業 <em>5</em></h3>
+        <ul>
+          <li><strong>營運儀表板</strong>：今天要出的車、出發前還沒做的事、這個月的錢。可切換基準日先看明天。</li>
+          <li><strong>派車看板</strong>：車輛／司機時間軸，重疊標紅並分層堆疊，旁邊列出還沒派車的訂單。</li>
+          <li><strong>派車單</strong>：五道閘門檢查、駕駛分段（可自動排休息）、LINE 發送給司機。</li>
+          <li><strong>訂單與旅客</strong>：包車、團體報名、旅客名冊（國內外欄位不同）、收款、解約結算。</li>
+          <li><strong>異常與客訴</strong>：車輛故障、客訴、供應商問題，處理花費計入當月損益。</li>
+        </ul>
+      </div>
+
+      <div class="mod">
+        <h3>行程與團體 <em>2</em></h3>
+        <ul>
+          <li><strong>行程商品</strong>：國內外路線模板，含地區、國家、城市、簽證說明，另附包車報價試算機。</li>
+          <li><strong>出團梯次</strong>：成團門檻、團位控管、盈虧平衡試算、出國團領隊檢查、全團名冊。</li>
+        </ul>
+      </div>
+
+      <div class="mod">
+        <h3>資源 <em>4</em></h3>
+        <ul>
+          <li><strong>車輛管理</strong>：車籍、座位、產權、四張證照到期、個別周轉緩衝。</li>
+          <li><strong>司機與導遊</strong>：司機／導遊／領隊，三張證照到期、日費與抽成、LINE 綁定。</li>
+          <li><strong>供應商</strong>：住宿、餐廳、門票、租車、保險，含付款條件。</li>
+          <li><strong>客戶名單</strong>：散客、公司行號、同業，開單時自動建檔。</li>
+        </ul>
+      </div>
+
+      <div class="mod">
+        <h3>法遵 <em>4</em></h3>
+        <ul>
+          <li><strong>司機工時檢核</strong>：四項門檻、逐日明細、違規指到哪一張派車單。</li>
+          <li><strong>保險與投保名冊</strong>：未投保清單、名冊完整度、保額法定下限檢查、CSV 匯出。</li>
+          <li><strong>證照到期總表</strong>：車輛與人員七項證照集中管理，可直接在這裡更新日期。</li>
+          <li><strong>解約退費試算</strong>：國內／國外定型化契約級距，可從既有訂單直接帶入。</li>
+        </ul>
+      </div>
+
+      <div class="mod">
+        <h3>財務 <em>4</em></h3>
+        <ul>
+          <li><strong>營運損益</strong>：月損益趨勢、每張單與每個團的毛利排行。收入認列在出發月。</li>
+          <li><strong>成本與應付</strong>：三種成本基礎、外幣報價與匯率、代收轉付註記、月結批次結清。</li>
+          <li><strong>收款與帳齡</strong>：訂金尾款、逾期分級、訂金逾期單獨示警。</li>
+          <li><strong>營業稅試算</strong>：代收轉付與應稅服務費分離，銷項進項與應納稅額。</li>
+        </ul>
+      </div>
+
+      <div class="mod">
+        <h3>系統 <em>3</em></h3>
+        <ul>
+          <li><strong>通知紀錄</strong>：每一封派車單與行程通知的送出結果，司機說沒收到時來這裡查。</li>
+          <li><strong>帳號權限</strong>：逐模組授權、唯讀模式、停用而不刪除。</li>
+          <li><strong>系統設定</strong>：公司資料、法規門檻、退費級距、下拉選項、LINE Token。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note">
+      另有<strong>稽核軌跡</strong>：所有會改到資料的操作都留有紀錄，
+      包含「明知衝突仍強制排入派車」這種事後需要說明的動作。
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">INTERNATIONAL</div>
+    <h2>國內包車與出國團，同一套系統</h2>
+    <p class="sub">出國團不是「地點比較遠的國內團」。系統在這些地方會自動切換行為：</p>
+    <div class="scroll">
+      <table class="tbl">
+        <thead><tr><th>項目</th><th>國內團</th><th>出國團</th></tr></thead>
+        <tbody>
+          <tr><td>旅客名冊</td><td>身分證字號、生日、緊急聯絡電話</td>
+              <td>再加護照號碼、護照效期、英文姓名、國籍、簽證狀態</td></tr>
+          <tr><td>效期檢查</td><td>—</td>
+              <td>護照須有效至回國日後六個月（月數可調），不足會擋在儀表板最上層</td></tr>
+          <tr><td>隨團人員</td><td>司機、導遊視需要</td>
+              <td>應派遣領隊，未派會在三處提醒</td></tr>
+          <tr><td>解約違約金</td><td>國內旅遊定型化契約級距</td>
+              <td>國外旅遊定型化契約級距（出發前 41 日以上 5%、31–40 日 10%⋯）</td></tr>
+          <tr><td>成本幣別</td><td>台幣</td>
+              <td>可用日圓、歐元等外幣報價，依匯率換算台幣入帳並保留原幣與匯率</td></tr>
+          <tr><td>投保名冊匯出</td><td>身分證欄位</td>
+              <td>自動多帶護照、英文姓名、國籍、簽證狀態欄位</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chips">
+      <span class="chip">東北亞</span><span class="chip">東南亞</span><span class="chip">南亞</span>
+      <span class="chip">中東</span><span class="chip">歐洲</span><span class="chip">美洲</span>
+      <span class="chip">紐澳</span><span class="chip">非洲</span><span class="chip">國內</span>
+      <span class="chip">37 個目的地國家（可自行增修）</span>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="eyebrow">HOW IT WORKS</div>
+    <h2>一張單從詢價到結案的完整動線</h2>
+    <div class="flow">
+      <div class="step"><h4>建立訂單</h4><p>填客戶、出發日、人數與團費，狀態先放「詢價中」。團體報名選梯次，系統控管團位。</p></div>
+      <div class="step"><h4>建旅客名冊</h4><p>國內團填身分證，出國團填護照與英文姓名。缺欄位或護照效期不足會即時提醒。</p></div>
+      <div class="step"><h4>排車派人</h4><p>建立派車單，五道閘門即時檢查。拆出駕駛分段把休息排進去，發 LINE 給司機。</p></div>
+      <div class="step"><h4>投保與收款</h4><p>產名冊送保、登錄保單；訂金尾款逐筆記帳，逾期自動進帳齡表。</p></div>
+      <div class="step"><h4>登錄成本</h4><p>住宿、餐食、門票、機票掛在單或梯次上；代收轉付記得勾，稅務才算得對。</p></div>
+      <div class="step"><h4>出團與結案</h4><p>狀態每天自動推進，不必人工點。結束後損益、稅額、應收應付都已經算好。</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">SPEC</div>
+    <h2>技術規格與維運</h2>
+    <div class="scroll">
+      <table class="tbl">
+        <tbody>
+          <tr><td>後端</td><td>Node.js 20 + Express 4，SQLite（better-sqlite3，WAL 模式），21 張資料表</td></tr>
+          <tr><td>前端</td><td>原生 HTML / CSS / JavaScript 單頁應用，無建置步驟；圖表以 inline SVG 自繪，不載入任何外部資源</td></tr>
+          <tr><td>安全</td><td>HttpOnly Cookie + JWT、bcrypt 密碼雜湊、模組化 RBAC（可設唯讀）、登入失敗鎖定與限流、CSP 等安全標頭、全站 HTTPS</td></tr>
+          <tr><td>稽核</td><td>所有寫入操作留存操作人、時間與內容，預設保留 730 天</td></tr>
+          <tr><td>備份</td><td>每日一次 SQLite 線上備份，本機與異地各保留 14 份</td></tr>
+          <tr><td>時區</td><td>全站固定 Asia/Taipei，跨夜行程與凌晨出車不會被記成前一天</td></tr>
+          <tr><td>通知</td><td>LINE Messaging API；未設定 Token 時走模擬模式，訊息照樣產生並留紀錄，方便教育訓練</td></tr>
+          <tr><td>匯出</td><td>投保名冊、派車表、成本明細、訂單損益皆可匯出 CSV（含 BOM，Excel 直接開不會亂碼）</td></tr>
+          <tr><td>部署</td><td>PM2 常駐 + nginx 反向代理 + Let's Encrypt 憑證自動續期</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">
+      <strong>關於法規數字：</strong>系統內建的工時門檻、旅責險保額下限、解約違約金級距與護照效期月數
+      都是<strong>可調整的設定值</strong>，不是寫死在程式裡。主管機關函釋更新或契約修訂時，
+      由管理員在系統設定改一次即可，不需要改程式或重新部署。
+      本系統提供的稅務與退費數字為試算參考，實際仍以主管機關規定與雙方契約為準。
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>TourCare 旅遊包車營運管理系統</div>
+    <div><a href="/">進入系統 →</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

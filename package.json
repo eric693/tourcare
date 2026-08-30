@@ -1,0 +1,18 @@
+{
+  "name": "tourcare",
+  "version": "1.0.0",
+  "description": "TourCare 旅遊包車營運管理系統：派車排班、司機工時法遵、團體出團與成團試算、代收轉付與差額課稅、契約退費試算、證照到期、團損益",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node scripts/seed.js",
+    "test": "node scripts/consistency-test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.10.0",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
