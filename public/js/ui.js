@@ -275,7 +275,12 @@ const TW = {
   issue_status: { open: '待處理', handling: '處理中', closed: '已結案' },
   severity: { low: '低', normal: '一般', high: '高' },
   hos_rule: { continuous: '連續駕車', daily: '每日駕時', rest: '班間休息', consecutive: '連續出勤' },
-  notify_status: { simulated: '模擬（未設 LINE）', sent: '已送出', failed: '失敗' }
+  notify_status: { simulated: '模擬（未設 LINE）', sent: '已送出', failed: '失敗' },
+  flight_dir: { '': '非接送機', arrival: '接機', departure: '送機' },
+  flight_status: { '': '未確認', on_time: '準點', delayed: '延誤', landed: '已抵達／已起飛', cancelled: '航班取消' },
+  check_kind: { out: '交車（出車前）', in: '還車（收車後）' },
+  booking_status: { new: '待處理', contacted: '已聯繫', converted: '已成單', rejected: '婉拒／無效' },
+  booking_type: { charter: '包車', transfer: '接送機', tour: '團體報名' }
 };
 const twOpts = obj => Object.entries(obj).map(([k, v]) => [k, v]);
 const twLabel = (dict, v) => (TW[dict] && TW[dict][v]) || v || '—';

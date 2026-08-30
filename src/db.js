@@ -62,6 +62,37 @@ ensureColumns('costs', {
   amount_foreign: 'REAL NOT NULL DEFAULT 0'
 });
 
+// ---- 接送機 ----
+// 接機這件事跟一般包車不一樣的地方只有一個：出車時間不是我們決定的，是飛機決定的。
+// 航班延誤兩小時，這台車後面接的三張單全部要往後移；沒有航班號與表定時間，
+// 調度員連「該不該移」都判斷不了，只能等旅客打電話進來說人還在機場。
+ensureColumns('dispatches', {
+  flight_no: "TEXT NOT NULL DEFAULT ''",          // 航班編號，例：BR225
+  flight_dir: "TEXT NOT NULL DEFAULT ''",         // '' 非接送機／arrival 接機／departure 送機
+  terminal: "TEXT NOT NULL DEFAULT ''",           // 航廈／出入境門
+  sched_time: "TEXT NOT NULL DEFAULT ''",         // 航班表定抵達（接機）或起飛（送機）
+  actual_time: "TEXT NOT NULL DEFAULT ''",        // 實際抵達／起飛，延誤時填這裡
+  flight_status: "TEXT NOT NULL DEFAULT ''",      // '' 未確認／on_time 準點／delayed 延誤／landed 已抵達／cancelled 航班取消
+  pickup_point: "TEXT NOT NULL DEFAULT ''",       // 上車點（第一航廈 1 號門…）
+  dropoff_point: "TEXT NOT NULL DEFAULT ''",      // 下車點
+  meet_sign: "TEXT NOT NULL DEFAULT ''"           // 接機舉牌名稱
+});
+
+// ---- 線上預訂的內部備註 ----
+// bookings.note 是客人自己打的內容，屬於「他當初送出什麼」的憑據，不該被內勤改掉。
+// 內勤聯繫過程要記的事（打過幾次電話、報了什麼價）另外放一欄。
+ensureColumns('bookings', {
+  staff_note: "TEXT NOT NULL DEFAULT ''"
+});
+
+// ---- 在地緊急聯絡 ----
+// 出事的時候旅客手上要有一支打得通的電話。出國團尤其如此：
+// 台灣的辦公室電話在當地不一定撥得通，也不一定有人接。
+ensureColumns('tours', {
+  local_contact: "TEXT NOT NULL DEFAULT ''",      // 當地聯絡人（地接社、領隊）
+  local_phone: "TEXT NOT NULL DEFAULT ''"         // 當地聯絡電話（含國碼）
+});
+
 // ---- JWT 密鑰 ----
 // 正式環境一定要用 .env 給；沒給就拒絕啟動，免得整站的登入權杖用一個公開的預設值簽出來。
 // 開發環境自動產一組存在 data/.secret，重啟後登入狀態才不會每次失效。
@@ -135,6 +166,20 @@ function seedDefaults() {
   setSettingDefault('pax_per_room', '2');
   // 出國團：護照效期須距回國日至少幾個月（多數國家要求 6 個月，日韓等地 3 個月即可）
   setSettingDefault('passport_min_months', '6');
+  // 線上預訂：官網 /book.html 送進來的詢價，先落在 bookings，內勤確認才轉訂單
+  setSettingDefault('booking_enabled', '1');
+  setSettingDefault('booking_min_lead_days', '1');    // 最少提前幾天才收線上預訂
+  setSettingDefault('booking_pax_per_car', '8');      // 每車可載客數（不含司機），用來算需要幾台車
+  setSettingDefault('booking_day_rate', '6000');      // 沒指定行程時的每車每日車資
+  setSettingDefault('booking_transfer_rate', '2500'); // 單程接送機每車費用
+  setSettingDefault('booking_driver_stay', '1200');   // 過夜行程的司機每晚住宿
+  setSettingDefault('booking_notice', '線上預訂送出後為「詢價」，專人確認車輛與價格後才成立訂單。');
+  // 出團資訊包與緊急聯絡卡
+  setSettingDefault('emergency_hotline', '');         // 24 小時緊急專線
+  setSettingDefault('company_phone', '');
+  setSettingDefault('company_line', '');
+  setSettingDefault('local_notes_domestic', '上車前請再確認車牌與司機姓名。\n行李請放後車廂，貴重物品隨身攜帶。\n國道行駛全程請繫安全帶。');
+  setSettingDefault('local_notes_abroad', '護照與登機證請隨身攜帶，不要放託運行李。\n當地緊急電話與領隊手機請先存進手機。\n當地交通方向與台灣可能相反，下車後請注意來車方向。\n用藥、電池與液體請依航空公司規定分裝。');
   setSettingDefault('line_token', '');
   for (const [k, v] of Object.entries(LIST_KEYS)) setSettingDefault(k, v);
 }

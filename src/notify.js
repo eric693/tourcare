@@ -57,6 +57,15 @@ function dispatchText(dispatchId) {
   L.push(`車輛：${d.plate || '未指派'}${d.vtype ? `（${d.vtype}）` : ''}`);
   L.push(`人數：${d.pax} 位`);
   if (d.place_from || d.place_to) L.push(`路線：${d.place_from || '—'} → ${d.place_to || '—'}`);
+  // 接送機的司機最需要的三件事：哪一班、幾點落地、在哪裡舉牌
+  if (d.flight_no) {
+    L.push(`航班：${d.flight_no}${d.flight_dir === 'departure' ? '（送機）' : '（接機）'}${d.terminal ? ` ${d.terminal}` : ''}`);
+    if (d.sched_time) L.push(`表定${d.flight_dir === 'departure' ? '起飛' : '抵達'}：${d.sched_time}`);
+    if (d.actual_time) L.push(`實際${d.flight_dir === 'departure' ? '起飛' : '抵達'}：${d.actual_time}`);
+    if (d.meet_sign) L.push(`舉牌名稱：${d.meet_sign}`);
+  }
+  if (d.pickup_point) L.push(`上車點：${d.pickup_point}`);
+  if (d.dropoff_point) L.push(`下車點：${d.dropoff_point}`);
   if (d.guide_name) L.push(`隨團：${d.guide_name}`);
   if (d.contact) L.push(`旅客聯絡：${d.contact}`);
   if (legs.length) {

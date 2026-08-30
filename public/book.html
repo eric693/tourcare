@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>線上預訂｜包車、接送機、團體行程</title>
+<meta name="description" content="線上選日期與人數，送出前就看得到含稅含司機的完整報價，沒有隱藏費用。專人以中文確認後才成立訂單。">
+<meta name="theme-color" content="#0f6e6e">
+<style>
+:root{
+  --primary:#0f6e6e; --primary-dark:#0a5252; --primary-light:#e3f2f1;
+  --accent:#e07b39; --ink:#172b2b; --body:#3d5252; --muted:#7a8f8f;
+  --line:#dfe8e7; --bg:#f6f9f9; --card:#fff;
+  --danger:#c0392b; --danger-bg:#fdecea; --ok:#1e8e3e; --ok-bg:#e6f4ea;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--body);line-height:1.7;font-size:16px;-webkit-text-size-adjust:100%}
+h1,h2,h3{color:var(--ink);line-height:1.35}
+a{color:var(--primary)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+
+.hero{background:linear-gradient(160deg,#13322f 0%,#0f6e6e 100%);color:#d9eae8;padding:44px 0 38px}
+.hero h1{color:#fff;font-size:31px;letter-spacing:-.4px}
+.hero p{margin-top:10px;max-width:640px}
+.hero .points{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.hero .points div{background:rgba(255,255,255,.09);border-radius:10px;padding:12px 14px;font-size:14px}
+.hero .points b{display:block;color:#fff;font-size:15px;margin-bottom:2px}
+
+main{padding:30px 0 60px}
+.grid{display:grid;grid-template-columns:1fr 330px;gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.card h2{font-size:18px;margin-bottom:4px}
+.card .hint{font-size:13.5px;color:var(--muted);margin-bottom:14px}
+
+.types{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:520px){.types{grid-template-columns:1fr}}
+.type{border:1.5px solid var(--line);background:#fbfdfd;border-radius:10px;padding:12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.type:hover{border-color:var(--primary)}
+.type.on{border-color:var(--primary);background:var(--primary-light)}
+.type b{display:block;font-size:15px;color:var(--ink)}
+.type span{font-size:12.5px;color:var(--muted)}
+
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.f{display:flex;flex-direction:column;gap:5px}
+.f.full{grid-column:1/-1}
+.f label{font-size:13px;color:var(--muted)}
+.f input,.f select,.f textarea{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;
+  background:#fff;color:var(--ink);width:100%}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--primary-light);border-color:var(--primary)}
+.f textarea{resize:vertical;min-height:76px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+.side{position:sticky;top:16px}
+.quote-line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.quote-line span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.quote-note{font-size:12px;color:var(--muted)}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font-size:15px}
+.total b{font-size:26px;color:var(--primary-dark)}
+.btn{display:inline-block;background:var(--accent);color:#fff;padding:12px 22px;border:none;border-radius:9px;
+  font:inherit;font-weight:600;cursor:pointer;width:100%;margin-top:14px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--body)}
+.msg{margin-top:12px;padding:11px 13px;border-radius:9px;font-size:14px;display:none}
+.msg.show{display:block}
+.msg.err{background:var(--danger-bg);color:var(--danger)}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}
+.notice{background:var(--primary-light);border-radius:9px;padding:11px 13px;font-size:13.5px;margin-bottom:14px}
+footer{border-top:1px solid var(--line);padding:22px 0;font-size:13.5px;color:var(--muted);background:#fff}
+.done{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:30px;text-align:center}
+.done .no{font-size:24px;color:var(--primary-dark);font-weight:700;letter-spacing:1px;margin:8px 0}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="wrap">
+    <h1 id="brand">線上預訂</h1>
+    <p>選好日期與人數，<b>送出前就看得到完整報價</b>：車資、司機住宿都逐項列出來，沒有隱藏費用。
+       送出後由專人以中文與您確認，確認後才成立訂單。</p>
+    <div class="points">
+      <div><b>價格先看清楚</b>每一項費用怎麼來的都寫出來</div>
+      <div><b>中文專人確認</b>不是自動成交，會有人跟您對細節</div>
+      <div><b>接送機看航班</b>留下航班號，飛機延誤我們跟著調整</div>
+      <div><b>合法營業車輛</b>司機工時與保險依規定控管</div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div id="closed" class="card" style="display:none">
+    <h2>線上預訂目前暫停</h2>
+    <div class="hint">請直接與我們聯繫，我們會盡快為您安排。</div>
+    <div id="closed-contact"></div>
+  </div>
+
+  <div id="app" class="grid" style="display:none">
+    <form id="form" autocomplete="on">
+      <div class="card">
+        <h2>1. 需要哪一種服務</h2>
+        <div class="hint">選錯也沒關係，我們確認時會再跟您核對。</div>
+        <div class="types">
+          <button type="button" class="type on" data-t="charter"><b>包車旅遊</b><span>整天包車，含司機</span></button>
+          <button type="button" class="type" data-t="transfer"><b>接送機</b><span>單程或來回，機場接送</span></button>
+          <button type="button" class="type" data-t="tour"><b>團體行程</b><span>報名現有出團梯次</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. 行程與日期</h2>
+        <div class="hint" id="step2-hint">指定行程後，報價會依該行程的價格計算。</div>
+        <div class="fields">
+          <div class="f full" id="wrap-product">
+            <label for="product_id">想去的行程（可不選）</label>
+            <select id="product_id" name="product_id"><option value="">尚未決定／自訂行程</option></select>
+          </div>
+          <div class="f full" id="wrap-tour" style="display:none">
+            <label for="tour_id">出團梯次</label>
+            <select id="tour_id" name="tour_id"><option value="">請選擇梯次</option></select>
+          </div>
+          <div class="f"><label for="start_date">出發日期</label><input type="date" id="start_date" name="start_date" required></div>
+          <div class="f" id="wrap-end"><label for="end_date">結束日期</label><input type="date" id="end_date" name="end_date"></div>
+          <div class="f"><label for="pax_adult">大人</label><input type="number" id="pax_adult" name="pax_adult" min="0" value="2"></div>
+          <div class="f"><label for="pax_child">孩童</label><input type="number" id="pax_child" name="pax_child" min="0" value="0"></div>
+          <div class="f"><label for="pax_infant">嬰兒（不佔位）</label><input type="number" id="pax_infant" name="pax_infant" min="0" value="0"></div>
+          <div class="f"><label for="luggage">行李件數</label><input type="number" id="luggage" name="luggage" min="0" value="0"></div>
+        </div>
+      </div>
+
+      <div class="card" id="card-flight" style="display:none">
+        <h2>3. 航班與接送地點</h2>
+        <div class="hint">留下航班號，班機延誤時我們會主動調整接機時間，不必您在機場打電話。</div>
+        <div class="fields">
+          <div class="f"><label for="flight_no">航班編號</label><input id="flight_no" name="flight_no" placeholder="例：BR225"></div>
+          <div class="f"><label for="round_trip">單程或來回</label>
+            <select id="round_trip" name="round_trip"><option value="0">單程</option><option value="1">來回</option></select></div>
+          <div class="f full"><label for="pickup_point">上車地點</label><input id="pickup_point" name="pickup_point" placeholder="例：桃園機場第一航廈"></div>
+          <div class="f full"><label for="dropoff_point">下車地點</label><input id="dropoff_point" name="dropoff_point" placeholder="例：台北市中山區飯店"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="contact-step">4. 怎麼聯絡您</h2>
+        <div class="hint">電話、Email、LINE 至少留一種。我們以中文與您聯繫。</div>
+        <div class="fields">
+          <div class="f"><label for="name">稱呼</label><input id="name" name="name" required autocomplete="name"></div>
+          <div class="f"><label for="phone">電話</label><input id="phone" name="phone" inputmode="tel" autocomplete="tel"></div>
+          <div class="f"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email"></div>
+          <div class="f"><label for="line_id">LINE ID</label><input id="line_id" name="line_id"></div>
+          <div class="f full"><label for="note">其他需求</label>
+            <textarea id="note" name="note" placeholder="例：需要兒童安全座椅、想去的景點、行動不便需協助"></textarea></div>
+          <div class="hp"><label for="website">請留空</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        </div>
+      </div>
+    </form>
+
+    <aside>
+      <div class="card side">
+        <h2>費用試算</h2>
+        <div class="hint" id="basis-hint">依人數自動計算需要幾台車。</div>
+        <div id="lines"></div>
+        <div class="total"><span>預估總額</span><b id="total">—</b></div>
+        <div class="quote-note" id="notice"></div>
+        <button class="btn" id="submit" type="button">送出預訂需求</button>
+        <div class="msg" id="msg"></div>
+        <div class="quote-note" style="margin-top:10px">送出即表示同意我們以您留下的方式與您聯繫。此金額為系統試算，實際報價以專人確認為準。</div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="done" class="done" style="display:none">
+    <h2>已收到您的預訂需求</h2>
+    <div class="no" id="done-no"></div>
+    <p id="done-msg"></p>
+    <p style="margin-top:14px" id="done-contact"></p>
+    <button class="btn ghost" id="again" type="button" style="max-width:220px;margin:18px auto 0">再送一筆</button>
+  </div>
+</main>
+
+<footer><div class="wrap" id="foot"></div></footer>
+<script src="/js/book.js"></script>
+</body>
+</html>

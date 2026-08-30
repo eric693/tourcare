@@ -101,6 +101,8 @@ app.use('/api', require('./routes/masters'));
 app.use('/api', require('./routes/orders'));
 app.use('/api', require('./routes/tours'));
 app.use('/api', require('./routes/dispatches'));
+app.use('/api', require('./routes/checks'));
+app.use('/api', require('./routes/booking'));
 app.use('/api', require('./routes/finance'));
 app.use('/api', require('./routes/compliance'));
 app.use('/api', require('./routes/issues'));

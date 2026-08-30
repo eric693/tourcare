@@ -25,6 +25,19 @@ const Dispatch = {
           ${UI.input('place_from', '出發地', { value: preset.place_from || '' })}
           ${UI.input('place_to', '目的地', { value: preset.place_to || '' })}
           ${UI.textarea('pickup_note', '接送與注意事項（會寫進派車單）', { value: preset.pickup_note || '', rows: 2 })}
+        </div>
+        <div class="section-title">接送機（不是接送機任務就留空）</div>
+        <div class="form-grid">
+          ${UI.input('flight_no', '航班編號', { value: preset.flight_no || '', placeholder: '例：BR225' })}
+          ${UI.select('flight_dir', '接機／送機', twOpts(TW.flight_dir), { value: preset.flight_dir || '', plain: true })}
+          ${UI.input('terminal', '航廈／出入境門', { value: preset.terminal || '', placeholder: '例：第一航廈 A 出口' })}
+          ${UI.input('sched_time', '航班表定時間', { type: 'datetime-local', value: UI.toLocalInput(preset.sched_time) })}
+          ${UI.input('pickup_point', '上車點', { value: preset.pickup_point || '' })}
+          ${UI.input('dropoff_point', '下車點', { value: preset.dropoff_point || '' })}
+          ${UI.input('meet_sign', '接機舉牌名稱', { value: preset.meet_sign || '', placeholder: '牌子上要寫的字' })}
+        </div>
+        <div class="section-title">現場費用與代墊</div>
+        <div class="form-grid">
           ${UI.input('driver_fee', '司機出勤費', { type: 'number', value: preset.driver_fee || 0 })}
           ${UI.input('toll', '過路費', { type: 'number', value: preset.toll || 0 })}
           ${UI.input('parking', '停車費', { type: 'number', value: preset.parking || 0 })}
@@ -133,6 +146,63 @@ const Dispatch = {
     });
   },
 
+  // 延誤多久：表定與實際都填了才算得出來
+  delayText(d) {
+    if (!d.sched_time || !d.actual_time) return '<span class="muted">—</span>';
+    const min = Math.round((Date.parse(String(d.actual_time).replace(' ', 'T') + ':00Z')
+      - Date.parse(String(d.sched_time).replace(' ', 'T') + ':00Z')) / 60000) || 0;
+    if (!min) return UI.tag('準點', 'ok');
+    return UI.tag((min > 0 ? '延誤 ' : '提前 ') + UI.dur(Math.abs(min)), min > 0 ? 'danger' : 'ok');
+  },
+
+  // 回報航班實際時間。
+  // 勾「一起推移」時，這張派車單與駕駛分段會跟著移動，並立刻重跑衝突檢查；
+  // 後面那幾張單子只列出來，不自動搬 —— 那是別的旅客約好的時間。
+  flightDialog(d) {
+    UI.modal({
+      title: `航班回報　${d.flight_no}`, wide: true, submitText: '儲存並推移時間',
+      body: `<div class="notice info">
+          表定 <b>${UI.esc(d.sched_time || '未填')}</b>，目前出車時間 <b>${UI.esc(d.start_at)}</b>。
+          填入實際起降時間後，這張派車單與駕駛分段會依延誤時間整體推移。
+        </div>
+        <div class="form-grid">
+          ${UI.input('actual_time', '實際起降時間', { type: 'datetime-local', value: UI.toLocalInput(d.actual_time || d.sched_time) })}
+          ${UI.select('flight_status', '航班狀態', twOpts(TW.flight_status), { value: d.flight_status || '', plain: true })}
+          ${UI.checkbox('shift', '一併推移派車時間', true, { text: '出車與收車時間跟著延誤一起移動' })}
+        </div>
+        <div id="fl-result"></div>`,
+      onSubmit: async (el, close) => {
+        const v = UI.formData(el);
+        const r = await POST(`/dispatches/${d.id}/flight`, {
+          actual_time: v.actual_time, flight_status: v.flight_status, shift: !!v.shift
+        });
+        const conflicts = (r.affected || []).filter(a => a.conflict);
+        UI.toast(`已回報：${r.delta_text}`);
+        close();
+        App.reload();
+        // 推移之後撞到別張單的話，不能只是關掉視窗當作沒事
+        if (r.issues.length || conflicts.length) {
+          UI.modal({
+            title: '推移後的影響', wide: true, hideFooter: true,
+            body: `<div class="notice warn">這張派車單已移到 <b>${UI.esc(r.dispatch.start_at)} ~ ${UI.esc(r.dispatch.end_at)}</b>（${UI.esc(r.delta_text)}）。</div>
+              ${App.issueList(r.issues, '移動後沒有與其他派車衝突')}
+              <div class="section-title">同車／同司機後續的行程</div>
+              ${UI.table(['狀態', '派車單', '時間', '車輛／司機', '客戶', '間隔'],
+                (r.affected || []).map(a => `<tr>
+                  <td>${a.conflict ? UI.tag('已重疊', 'danger') : UI.tag('尚可', 'ok')}</td>
+                  <td><a href="#dispatches?id=${a.id}">${UI.esc(a.dispatch_no)}</a></td>
+                  <td class="nowrap">${UI.esc(a.start_at)}</td>
+                  <td>${UI.esc(a.plate || '')} ${UI.esc(a.driver_name || '')}</td>
+                  <td>${UI.esc(a.customer_name || '—')}</td>
+                  <td>${a.gap_min >= 0 ? UI.dur(a.gap_min) : UI.tag('重疊 ' + UI.dur(-a.gap_min), 'danger')}</td>
+                </tr>`), '這台車與這位司機後面沒有其他行程')}
+              <div class="muted">後續行程不會自動移動：那是別的旅客約好的時間，要換車、改時間或通知旅客，由調度員決定。</div>`
+          });
+        }
+      }
+    });
+  },
+
   async detail(id) {
     const d = await GET('/dispatches/' + id);
     const cost = d.driver_fee + d.toll + d.parking + d.fuel + d.other_cost;
@@ -156,6 +226,21 @@ const Dispatch = {
         </div>
         ${d.pickup_note ? `<div class="notice info"><b>注意事項</b>　${UI.esc(d.pickup_note)}</div>` : ''}
 
+        ${d.flight_no ? `<div class="section-title">接送機　${UI.esc(d.flight_no)}　${UI.esc(twLabel('flight_dir', d.flight_dir))}</div>
+        <div class="detail-grid">
+          <div><span>航廈</span>${UI.esc(d.terminal || '—')}</div>
+          <div><span>表定</span>${UI.esc(d.sched_time || '未填')}</div>
+          <div><span>實際</span>${UI.esc(d.actual_time || '未確認')}</div>
+          <div><span>延誤</span>${Dispatch.delayText(d)}</div>
+          <div><span>航班狀態</span>${UI.esc(twLabel('flight_status', d.flight_status))}</div>
+          <div><span>上車點</span>${UI.esc(d.pickup_point || '—')}</div>
+          <div><span>下車點</span>${UI.esc(d.dropoff_point || '—')}</div>
+          <div><span>舉牌</span>${UI.esc(d.meet_sign || '—')}</div>
+        </div>` : ''}
+
+        <div class="section-title">交車／還車驗車紀錄</div>
+        <div id="dp-checks"><div class="muted">載入中…</div></div>
+
         <div class="section-title">駕駛分段（${d.legs.length} 段）</div>
         ${d.legs.length ? UI.table(['類型', '開始', '結束', '路段'], d.legs.map(l => `<tr>
             <td>${l.is_driving ? UI.tag('駕駛', 'primary') : UI.tag('休息', 'ok')}</td>
@@ -169,6 +254,9 @@ const Dispatch = {
           <button class="btn small secondary" id="legs">駕駛分段</button>
           <button class="btn small secondary" id="text">派車單內容</button>
           <button class="btn small warn" id="send">發送給司機</button>
+          ${d.flight_no ? '<button class="btn small secondary" id="flight">回報航班時間</button>' : ''}
+          <button class="btn small secondary" id="chk-out">＋ 交車驗車</button>
+          <button class="btn small secondary" id="chk-in">＋ 還車驗車</button>
           <select id="st" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px">
             ${twOpts(TW.dispatch_status).map(([k, v]) => `<option value="${k}"${k === d.status ? ' selected' : ''}>${v}</option>`).join('')}
           </select>
@@ -193,6 +281,10 @@ const Dispatch = {
         : r.status === 'failed' ? `發送失敗：${r.error}` : '已記錄（模擬模式，未實際送出）', r.status === 'failed');
       m.close(); App.reload();
     };
+    if (d.flight_no) el.querySelector('#flight').onclick = () => { m.close(); Dispatch.flightDialog(d); };
+    el.querySelector('#chk-out').onclick = () => { m.close(); Checks.form(d, 'out'); };
+    el.querySelector('#chk-in').onclick = () => { m.close(); Checks.form(d, 'in'); };
+    Checks.renderList(el.querySelector('#dp-checks'), d);
     el.querySelector('#setst').onclick = async () => {
       await POST(`/dispatches/${d.id}/status`, { status: el.querySelector('#st').value });
       UI.toast('狀態已更新'); m.close(); App.reload();

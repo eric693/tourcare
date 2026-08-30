@@ -83,6 +83,10 @@ router.get('/settings', requireStaff('settings'), (req, res) => {
     'vehicle_buffer_min', 'driver_gap_min',
     'hos_continuous_max_min', 'hos_break_min', 'hos_daily_drive_max_min', 'hos_daily_rest_min', 'hos_max_consecutive_days',
     'expiry_warn_days', 'policy_min_death', 'policy_min_medical', 'vat_rate', 'pax_per_room', 'line_token',
+    'passport_min_months',
+    'booking_enabled', 'booking_min_lead_days', 'booking_pax_per_car', 'booking_day_rate',
+    'booking_transfer_rate', 'booking_driver_stay', 'booking_notice',
+    'emergency_hotline', 'company_phone', 'company_line', 'local_notes_domestic', 'local_notes_abroad',
     ...Object.keys(LIST_KEYS)];
   const out = {};
   for (const k of keys) out[k] = getSetting(k);
@@ -96,6 +100,10 @@ router.put('/settings', requireStaff('settings'), (req, res) => {
     'vehicle_buffer_min', 'driver_gap_min',
     'hos_continuous_max_min', 'hos_break_min', 'hos_daily_drive_max_min', 'hos_daily_rest_min', 'hos_max_consecutive_days',
     'expiry_warn_days', 'policy_min_death', 'policy_min_medical', 'vat_rate', 'pax_per_room', 'line_token',
+    'passport_min_months',
+    'booking_enabled', 'booking_min_lead_days', 'booking_pax_per_car', 'booking_day_rate',
+    'booking_transfer_rate', 'booking_driver_stay', 'booking_notice',
+    'emergency_hotline', 'company_phone', 'company_line', 'local_notes_domestic', 'local_notes_abroad',
     ...Object.keys(LIST_KEYS)]);
   for (const [k, v] of Object.entries(b)) {
     if (!allowed.has(k)) continue;

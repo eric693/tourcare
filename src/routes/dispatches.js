@@ -1,8 +1,9 @@
 // 派車單：建立、衝突與法遵預檢、發送司機、現場回報
 const express = require('express');
 const { db, audit, nextSerial, today, weekRange, minutesBetween } = require('../db');
-const { requireStaff } = require('../auth');
+const { requireStaff, requireAny } = require('../auth');
 const scheduling = require('../scheduling');
+const flights = require('../flights');
 const hos = require('../hos');
 const expiry = require('../expiry');
 const notify = require('../notify');
@@ -11,6 +12,10 @@ const router = express.Router();
 
 const FIELDS = ['order_id', 'tour_id', 'title', 'start_at', 'end_at', 'vehicle_id', 'driver_id', 'guide_id',
   'pax', 'place_from', 'place_to', 'pickup_note', 'status',
+  // actual_time 與 flight_status 不在這裡寫：延誤要連帶推移時間與重跑衝突檢查，
+  // 一律走 POST /dispatches/:id/flight，才不會出現「填了實際時間但車沒移」的半套狀態
+  'flight_no', 'flight_dir', 'terminal', 'sched_time',
+  'pickup_point', 'dropoff_point', 'meet_sign',
   'odo_start', 'odo_end', 'driver_fee', 'toll', 'parking', 'fuel', 'other_cost', 'other_cost_note', 'note'];
 const NUMS = ['pax', 'odo_start', 'odo_end', 'driver_fee', 'toll', 'parking', 'fuel', 'other_cost'];
 const IDS = ['order_id', 'tour_id', 'vehicle_id', 'driver_id', 'guide_id'];
@@ -27,7 +32,7 @@ function pick(b) {
     if (b[f] === undefined) continue;
     if (IDS.includes(f)) o[f] = (b[f] === '' || b[f] === null) ? null : (Number(b[f]) || null);
     else if (NUMS.includes(f)) o[f] = Number(b[f]) || 0;
-    else if (f === 'start_at' || f === 'end_at') o[f] = normStamp(b[f]);
+    else if (['start_at', 'end_at', 'sched_time', 'actual_time'].includes(f)) o[f] = normStamp(b[f]);
     else o[f] = String(b[f]).trim();
   }
   if (o.start_at) o.dispatch_date = o.start_at.slice(0, 10);
@@ -256,6 +261,38 @@ router.post('/dispatches/:id/status', requireStaff('dispatches'), (req, res) => 
     .run(...(s === 'accepted' ? [s, nowStamp(), cur.id] : [s, cur.id]));
   audit('staff', req.user.id, req.user.name, `派車單 ${cur.dispatch_no} 狀態改為 ${s}`);
   res.json(db.prepare('SELECT * FROM dispatches WHERE id = ?').get(cur.id));
+});
+
+// ---- 接送機：航班延誤 ----
+//
+// 接機的出車時間是飛機決定的。延誤時把實際時間填進來，這張派車單（含駕駛分段）
+// 一起往後移，並馬上重跑一次衝突檢查 —— 移完之後撞到誰，當下就要知道。
+// 後面那幾張單子不自動搬：那是別的旅客約好的時間，系統擅自改掉，
+// 車不會出現在原本說好的地方，比撞單更嚴重。所以只列出來讓調度員決定。
+router.post('/dispatches/:id/flight', requireAny('flights', 'dispatches'), (req, res) => {
+  const cur = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(req.params.id);
+  if (!cur) return res.status(404).json({ error: '找不到這張派車單' });
+  if (!cur.flight_no) return res.status(400).json({ error: '這張派車單沒有填航班編號，不是接送機任務' });
+  const b = req.body || {};
+  const actual = normStamp(b.actual_time);
+  if (b.actual_time && !actual) return res.status(400).json({ error: '實際時間格式不正確' });
+  if (actual && !cur.sched_time) return res.status(400).json({ error: '請先填寫航班表定時間，才算得出延誤多久' });
+  const r = flights.applyActual(cur.id, {
+    actualTime: actual,
+    status: String(b.flight_status || '').trim(),
+    shift: b.shift === undefined ? true : !!b.shift
+  });
+  audit('staff', req.user.id, req.user.name,
+    `更新 ${cur.dispatch_no} 航班 ${cur.flight_no} 實際時間 ${actual || '（清除）'}：${r.delta_text}`);
+  res.json(r);
+});
+
+// 航班看板：今天要接送的每一班，表定、實際、延誤多久
+router.get('/flights', requireAny('flights', 'dispatches'), (req, res) => {
+  const { shiftDate } = require('../db');
+  const from = req.query.from || today();
+  const to = req.query.to || shiftDate(from, Number(req.query.days || 1) - 1);
+  res.json(flights.flightsOn(from, to, req.query.q));
 });
 
 // ---- 看板 ----

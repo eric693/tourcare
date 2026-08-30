@@ -10,7 +10,18 @@ const d = n => shiftDate(T, n);
 const at = (n, hhmm) => `${d(n)} ${hhmm}`;
 
 console.log('清空既有資料…');
+// 驗車照片是實體檔案，資料列刪掉不會連檔案一起消失。
+// 重跑示範資料時若不一併清掉，data/checks 會愈積愈多沒人引用的孤兒檔。
+const fs = require('fs');
+const path = require('path');
+const CHECK_DIR = path.join(__dirname, '..', 'data', 'checks');
+if (fs.existsSync(CHECK_DIR)) {
+  for (const f of fs.readdirSync(CHECK_DIR)) {
+    try { fs.unlinkSync(path.join(CHECK_DIR, f)); } catch { /* 刪不掉就算了，不值得中斷 */ }
+  }
+}
 db.exec(`
+  DELETE FROM check_photos; DELETE FROM vehicle_checks; DELETE FROM bookings;
   DELETE FROM dispatch_legs; DELETE FROM dispatches; DELETE FROM payments; DELETE FROM order_pax;
   DELETE FROM costs; DELETE FROM policies; DELETE FROM issues; DELETE FROM notifications;
   DELETE FROM orders; DELETE FROM tours; DELETE FROM products;
@@ -26,9 +37,11 @@ const ins = (table, obj) => {
 
 // ---- 帳號 ----
 const staff = [
-  ['dispatch', '林調度', '調度組長', ['dashboard', 'board', 'dispatches', 'orders', 'issues', 'vehicles', 'drivers', 'hos', 'expiry']],
-  ['sales', '陳業務', '業務專員', ['dashboard', 'orders', 'products', 'tours', 'customers', 'refunds', 'policies']],
-  ['acct', '黃會計', '財務', ['dashboard', 'finance', 'costs', 'payments', 'tax', 'vendors']]
+  ['dispatch', '林調度', '調度組長', ['dashboard', 'board', 'dispatches', 'flights', 'orders', 'issues', 'vehicles', 'drivers', 'hos', 'expiry']],
+  ['sales', '陳業務', '業務專員', ['dashboard', 'orders', 'bookings', 'products', 'tours', 'customers', 'refunds', 'policies']],
+  // orders 要放進權限裡，readonly_modules 的「唯讀」才有作用：
+  // 沒有這個模組的話，看到的是「無此模組使用權限」，示範不出唯讀是什麼樣子
+  ['acct', '黃會計', '財務', ['dashboard', 'finance', 'costs', 'payments', 'tax', 'vendors', 'orders']]
 ];
 for (const [u, n, t, mods] of staff) {
   ins('users', { username: u, password_hash: bcrypt.hashSync('123456', 10), name: n, role: 'staff', title: t,
@@ -299,8 +312,26 @@ const dp1 = makeDispatch({ order_id: orders[0], title: '台北市區一日遊', 
 
 const dp2 = makeDispatch({ order_id: orders[2], title: '桃園機場接機', start_at: at(0, '19:30'), end_at: at(0, '22:00'),
   vehicle_id: veh['BCD-2345'], driver_id: drv['王大明'], pax: 4, place_from: '桃園機場 T2', place_to: '台北君悅',
-  pickup_note: '日本客戶，班機 BR189，接機牌寫 HIROSE 樣', status: 'sent',
+  pickup_note: '日本客戶，接機牌寫 HIROSE 樣', status: 'sent',
+  flight_no: 'BR189', flight_dir: 'arrival', terminal: '第二航廈 入境大廳 A', sched_time: at(0, '19:15'),
+  pickup_point: '桃園機場 T2 入境 A 出口', dropoff_point: '台北君悅酒店', meet_sign: 'HIROSE 様',
   driver_fee: 1200, toll: 180, parking: 100, fuel: 600, sent_at: at(0, '09:10') });
+
+// 今天另一班接機已經延誤：飛機晚了 70 分鐘，車還沒跟著推 —— 儀表板與接送機看板都會點名這一班
+makeDispatch({ order_id: orders[3], title: '桃園機場接機（班機延誤）', start_at: at(0, '14:00'), end_at: at(0, '16:30'),
+  vehicle_id: veh['EFG-5678'], driver_id: drv['吳俊宏'], pax: 2, place_from: '桃園機場 T1', place_to: '台北文華東方',
+  flight_no: 'CI104', flight_dir: 'arrival', terminal: '第一航廈', sched_time: at(0, '13:40'),
+  actual_time: at(0, '14:50'), flight_status: 'delayed',
+  pickup_point: '桃園機場 T1 入境 B 出口', meet_sign: '王先生', status: 'accepted',
+  driver_fee: 1400, toll: 180, parking: 100, fuel: 700, sent_at: at(-1, '21:00'), accepted_at: at(-1, '21:12') });
+
+// 明天的送機：出發前要提醒的是「幾點起飛」，不是「幾點抵達」
+makeDispatch({ order_id: orders[0], title: '桃園機場送機', start_at: at(1, '05:30'), end_at: at(1, '07:30'),
+  vehicle_id: veh['BCD-2345'], driver_id: drv['吳俊宏'], pax: 4, place_from: '台北君悅酒店', place_to: '桃園機場 T2',
+  flight_no: 'BR190', flight_dir: 'departure', terminal: '第二航廈', sched_time: at(1, '08:30'),
+  pickup_point: '台北君悅酒店大廳', dropoff_point: '桃園機場 T2 出境 4 號報到櫃檯',
+  pickup_note: '起飛前三小時抵達，行李四大件', status: 'sent',
+  driver_fee: 1200, toll: 180, parking: 0, fuel: 600, sent_at: at(0, '15:00') });
 
 // 明後天：花蓮兩日遊（長途，未拆分段 → 會被工時檢核抓到）
 const dp3 = makeDispatch({ order_id: orders[1], title: '花蓮太魯閣二日遊', start_at: at(1, '07:00'), end_at: at(1, '19:00'),
@@ -349,6 +380,39 @@ ins('policies', { tour_id: tourJP, kind: '旅責險', insurer: '新光產險', p
 ins('policies', { kind: '履約保證', insurer: '中華民國旅行業品保協會', policy_no: 'GT-2026-0417',
   start_date: d(-200), end_date: d(165), premium: 60000, status: 'insured', note: '公司年度履約保證' });
 
+// ---- 交車／還車驗車紀錄 ----
+// 已完成的那一趟留了完整的一組：出車前的車況、收車後的里程與新增車損。
+// 「刮痕是不是本來就有」這種爭議，只有交車當下拍過才說得清楚。
+ins('vehicle_checks', { dispatch_id: dpPast, vehicle_id: veh['CDE-3456'], kind: 'out',
+  check_at: at(-2, '05:40'), place: '公司車庫', odo: 263400, fuel_level: 100, cleanliness: '良好',
+  items: '行照,保險卡,備胎,滅火器,行車紀錄器', signer_name: '王大明', checker_name: '林調度',
+  damage: '左後車門既有淺刮痕一道（前次已登記）', note: '出車前加滿油' });
+ins('vehicle_checks', { dispatch_id: dpPast, vehicle_id: veh['CDE-3456'], kind: 'in',
+  check_at: at(-2, '18:10'), place: '公司車庫', odo: 263920, fuel_level: 35, cleanliness: '需清潔',
+  items: '行照,保險卡,備胎,滅火器,行車紀錄器', signer_name: '王大明', checker_name: '林調度',
+  damage: '右前保桿新增擦痕約 8 公分，客人停車場擦撞', note: '已開立異常單追蹤' });
+
+// ---- 線上預訂（官網送進來的）----
+const bkNew = [
+  { btype: 'charter', name: '周小姐', phone: '0987-111-222', email: '', line_id: 'chou_travel',
+    start_date: d(9), end_date: d(10), days: 2, pax_adult: 6, pax_child: 2, luggage: 6,
+    quote_amount: 13200, note: '想去宜蘭，有兩位小孩需要安全座椅' },
+  { btype: 'transfer', name: '林先生', phone: '0922-333-444', email: 'lin@example.com', line_id: '',
+    start_date: d(4), end_date: d(4), days: 1, pax_adult: 3, luggage: 4,
+    flight_no: 'JX822', pickup_point: '桃園機場 T1', dropoff_point: '台中逢甲',
+    quote_amount: 2500, note: '班機下午 3 點到，行李較多' },
+  { btype: 'charter', name: 'Wang', phone: '', email: 'wang@example.com', line_id: '',
+    start_date: d(30), end_date: d(30), days: 1, pax_adult: 2,
+    quote_amount: 6000, note: 'Test message', status: 'rejected',
+    reject_reason: '重複送單，同一位客人已於前一日聯繫過', handled_by: '陳業務', handled_at: at(-1, '10:05') }
+];
+bkNew.forEach(b => ins('bookings', {
+  booking_no: nextSerial('BK', b.start_date),
+  status: 'new', ip: '203.0.113.10',
+  quote_detail: JSON.stringify({ total: b.quote_amount, lines: [{ label: '系統試算', amount: b.quote_amount }] }),
+  ...b
+}));
+
 // ---- 異常 ----
 ins('issues', { issue_no: nextSerial('IS', d(-2)), issue_date: d(-2), dispatch_id: dpPast, category: '車輛故障',
   severity: 'high', title: '三號車冷氣不冷，客人反映', detail: '回程時後座冷氣出風微弱，客人抱怨。',
@@ -356,6 +420,13 @@ ins('issues', { issue_no: nextSerial('IS', d(-2)), issue_date: d(-2), dispatch_i
 ins('issues', { issue_no: nextSerial('IS', d(-6)), issue_date: d(-6), category: '客訴',
   severity: 'normal', title: '司機遲到 20 分鐘', detail: '客人反映接送晚了 20 分鐘。',
   status: 'closed', resolution: '已致電道歉並退還 500 元。', cost: 500, closed_at: `${d(-5)} 10:20` });
+
+// ---- 系統設定的示範值 ----
+// 緊急專線與公司電話沒填的話，出團資訊包上的緊急聯絡卡會是一張沒有號碼的卡。
+const { setSetting } = require('../src/db');
+setSetting('company_phone', '02-2712-3456');
+setSetting('emergency_hotline', '0800-123-456');
+setSetting('company_line', '@tourcare');
 
 console.log(`完成。訂單 ${db.prepare('SELECT COUNT(*) n FROM orders').get().n} 張、`
   + `派車單 ${db.prepare('SELECT COUNT(*) n FROM dispatches').get().n} 張、`

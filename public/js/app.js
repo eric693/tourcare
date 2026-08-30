@@ -97,7 +97,8 @@ const App = {
           <button class="btn" id="lg-btn">登入</button>
           <div class="login-err" id="lg-err"></div>
           ${t.ui_demo_hint ? `<div style="margin-top:14px;padding:12px;background:var(--primary-light);border-radius:8px;font-size:13px;line-height:1.8">${UI.esc(t.ui_demo_hint).replace(/\n/g, '<br>')}</div>` : ''}
-          <div style="margin-top:14px;font-size:13px;text-align:center"><a href="/intro.html">系統功能介紹</a></div>
+          <div style="margin-top:14px;font-size:13px;text-align:center">
+            <a href="/intro.html">系統功能介紹</a>　·　<a href="/book.html">官網線上預訂頁</a></div>
         </div>
       </div>`;
     const doLogin = async () => {
@@ -116,7 +117,7 @@ const App = {
   },
 
   navGroups: [
-    { label: '每日作業', keys: ['dashboard', 'board', 'dispatches', 'orders', 'issues'] },
+    { label: '每日作業', keys: ['dashboard', 'board', 'dispatches', 'flights', 'orders', 'bookings', 'issues'] },
     { label: '行程與團體', keys: ['products', 'tours'] },
     { label: '資源', keys: ['vehicles', 'drivers', 'vendors', 'customers'] },
     { label: '法遵', keys: ['hos', 'policies', 'expiry', 'refunds'] },
@@ -324,6 +325,7 @@ const App = {
       dispatch_status: { draft: 'warn', sent: '', accepted: 'ok', ongoing: 'warn', done: '', cancelled: 'danger' },
       tour_status: { open: 'warn', confirmed: 'ok', closed: '', cancelled: 'danger', done: '' },
       issue_status: { open: 'danger', handling: 'warn', closed: 'ok' },
+      booking_status: { new: 'danger', contacted: 'warn', converted: 'ok', rejected: '' },
       policy_status: { pending: 'warn', insured: 'ok', cancelled: 'danger' },
       severity: { low: '', normal: 'warn', high: 'danger' }
     };

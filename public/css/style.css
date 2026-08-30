@@ -236,6 +236,18 @@ table.list tr:hover td { background: #f8fbfb; }
 @media print {
   .sidebar, .topbar, .toolbar, .btn { display: none !important; }
   .main { padding: 0; }
+  /* 列印出團資訊包時，只留下那份文件本身：
+     背景遮罩、捲動限制、視窗外框都會讓印出來的紙變成一團灰底加裁切線。 */
+  body.printing .layout, body.printing .topbar, body.printing .backdrop { display: none !important; }
+  body.printing .modal-mask.print-target {
+    position: static; display: block; background: none; padding: 0; overflow: visible;
+  }
+  body.printing .modal-mask.print-target .modal {
+    box-shadow: none; border: none; max-height: none; max-width: none; width: auto; border-radius: 0;
+  }
+  body.printing .modal-head, body.printing .modal-foot, body.printing .no-print { display: none !important; }
+  body.printing .modal-body { overflow: visible; max-height: none; }
+  .infopack .table-wrap { overflow: visible; }
 }
 
 /* ---- 親師訊息（家長端頁面與員工端對話視窗共用） ---- */
@@ -689,3 +701,20 @@ pre.msg { background: #f5f7f9; border: 1px solid var(--border); border-radius: 8
   .tl-name small { display: none; }
   .kpi-row { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
+
+
+/* ---- 驗車照片與簽收 ---- */
+.photo-grid figure { position: relative; margin: 0; }
+.photo-grid figure .del {
+  position: absolute; right: 4px; top: 4px; background: rgba(0,0,0,0.55); color: #fff; border: none;
+  border-radius: 6px; font-size: 12px; padding: 1px 7px; cursor: pointer; line-height: 1.5;
+}
+.upload-row label.btn { cursor: pointer; }
+
+/* ---- 出團資訊包（螢幕檢視與列印共用同一份樣式）---- */
+.infopack { font-size: 14px; line-height: 1.7; }
+.infopack h2 { margin: 0 0 2px; font-size: 20px; }
+.infopack h3 { margin: 18px 0 6px; font-size: 15px; border-bottom: 2px solid var(--primary); padding-bottom: 4px; }
+.infopack ul, .infopack ol { margin: 6px 0; padding-left: 22px; }
+.infopack li { margin-bottom: 3px; }
+.infopack .detail-grid { margin-top: 10px; }

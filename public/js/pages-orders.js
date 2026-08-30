@@ -166,6 +166,76 @@ const Orders = {
     });
   },
 
+  // 出團資訊包與緊急聯絡卡：出發前給旅客的那一頁。
+  // 可以直接列印（旅客帶著走），也可以發成 LINE 訊息。
+  async infopack(orderId) {
+    const p = await GET(`/orders/${orderId}/infopack`);
+    const m = UI.modal({
+      title: `出團資訊包　${p.order.order_no}`, wide: true, hideFooter: true,
+      body: `<div class="toolbar no-print">
+          <button class="btn small" id="print" type="button">🖨 列印／存成 PDF</button>
+          <button class="btn small secondary" id="send" type="button">以 LINE 發送給旅客</button>
+        </div>
+        <div class="infopack" id="pack">
+          <h2>${UI.esc(p.company.name)}　出團資訊</h2>
+          <div class="muted">${UI.esc(p.order.order_no)}　${UI.esc(p.order.customer_name)}　產出於 ${UI.esc(p.generated_at)}</div>
+
+          <div class="detail-grid">
+            <div><span>行程</span>${UI.esc(p.trip.product_name || p.trip.tour_name || '—')}</div>
+            <div><span>團號</span>${UI.esc(p.trip.tour_code || '—')}</div>
+            <div><span>日期</span>${UI.esc(p.order.start_date)}${p.order.end_date && p.order.end_date !== p.order.start_date ? ` ~ ${UI.esc(p.order.end_date)}` : ''}</div>
+            <div><span>人數</span>大人 ${p.order.pax_adult}${p.order.pax_child ? `、孩童 ${p.order.pax_child}` : ''}${p.order.pax_infant ? `、嬰兒 ${p.order.pax_infant}` : ''}</div>
+            <div><span>目的地</span>${UI.esc(p.order.country || p.trip.city || '—')}</div>
+            <div><span>名冊</span>已建 ${p.pax_count} 位</div>
+          </div>
+
+          <h3>上車資訊</h3>
+          ${p.pickups.length ? UI.table(['時間', '地點', '車輛', '司機', '航班'],
+            p.pickups.map(d => `<tr>
+              <td class="nowrap">${UI.esc(d.time)}</td>
+              <td>${UI.esc(d.place)}${d.to ? ` → ${UI.esc(d.to)}` : ''}${d.note ? `<div class="muted">${UI.esc(d.note)}</div>` : ''}</td>
+              <td>${UI.esc(d.vehicle || '—')}</td>
+              <td>${UI.esc(d.driver || '—')}${d.driver_phone ? `<div class="muted">${UI.esc(d.driver_phone)}</div>` : ''}</td>
+              <td>${d.flight_no ? `${UI.esc(d.flight_no)}${d.terminal ? `<div class="muted">${UI.esc(d.terminal)}</div>` : ''}${d.meet_sign ? `<div class="muted">舉牌：${UI.esc(d.meet_sign)}</div>` : ''}` : '—'}</td>
+            </tr>`)) : '<div class="notice warn">還沒有派車，上車時間與車輛資訊要等排定後才會出現。</div>'}
+
+          <h3>緊急聯絡卡</h3>
+          ${UI.table(['角色', '姓名', '電話'], p.contacts.map(c => `<tr>
+            <td>${UI.esc(c.role)}</td><td>${UI.esc(c.name || '—')}${c.note ? `（${UI.esc(c.note)}）` : ''}</td>
+            <td>${c.phone ? `<b>${UI.esc(c.phone)}</b>` : '<span class="muted">未設定</span>'}</td></tr>`))}
+          ${p.contacts.every(c => c.phone) ? '' : '<div class="notice warn">有聯絡人沒有電話。緊急聯絡卡上打不通的號碼等於沒有，請先補齊。</div>'}
+
+          ${p.trip.itinerary.length ? `<h3>行程摘要</h3><ol>${p.trip.itinerary.map(x => `<li>${UI.esc(x)}</li>`).join('')}</ol>` : ''}
+
+          <h3>注意事項</h3>
+          <ul>${p.notes.map(n => `<li>${UI.esc(n)}</li>`).join('') || '<li class="muted">系統設定裡還沒填注意事項</li>'}</ul>
+
+          ${p.reminders.length ? `<h3>提醒</h3><ul>${p.reminders.map(n => `<li>${UI.esc(n)}</li>`).join('')}</ul>` : ''}
+        </div>`
+    });
+    // 列印時只留資訊包本身：加一個 body class，CSS 把其他東西藏起來
+    m.body.querySelector('#print').onclick = () => {
+      document.body.classList.add('printing');
+      m.body.closest('.modal-mask').classList.add('print-target');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing'), 500);
+    };
+    m.body.querySelector('#send').onclick = async () => {
+      const r = await GET(`/orders/${orderId}/infopack-text`);
+      UI.modal({
+        title: '發送出團資訊', wide: true, submitText: '發送給旅客',
+        body: `<div class="notice ${r.line_enabled ? 'info' : 'warn'}">${r.line_enabled
+          ? '已設定 LINE，按發送會實際送出給綁定的客戶。'
+          : '尚未設定 LINE Token，發送會走模擬模式（只留紀錄）。'}</div>
+          <textarea name="text" rows="18" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font:inherit">${UI.esc(r.text)}</textarea>`,
+        onSubmit: async el2 => {
+          const out = await POST(`/orders/${orderId}/send-infopack`, { text: el2.querySelector('[name=text]').value });
+          UI.toast(out.status === 'sent' ? '已發送' : out.status === 'failed' ? `失敗：${out.error}` : '已記錄（模擬模式）', out.status === 'failed');
+        }
+      });
+    };
+  },
+
   async detail(id, reopen) {
     const d = await GET('/orders/' + id);
     const o = d.order;
@@ -263,6 +333,7 @@ const Orders = {
           <button class="btn small" id="edit">編輯訂單</button>
           <button class="btn small secondary" id="pay">登錄收款</button>
           <button class="btn small secondary" id="trip">行程通知</button>
+          <button class="btn small secondary" id="infopack">出團資訊包</button>
           ${o.status !== 'cancelled' ? '<button class="btn small danger" id="cancel">取消訂單並結算退費</button>' : ''}
         </div>`
     });
@@ -287,6 +358,7 @@ const Orders = {
         }
       });
     };
+    el.querySelector('#infopack').onclick = () => { m.close(); Orders.infopack(o.id); };
     el.querySelectorAll('[data-pax]').forEach(b => b.onclick = () => {
       const p = d.pax_list.find(x => String(x.id) === b.dataset.pax);
       m.close(); Orders.paxDialog(o.id, p);

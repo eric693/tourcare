@@ -12,6 +12,8 @@ const MODULES = [
   { key: 'dispatches', label: '派車單', group: '每日作業', hint: '派車、發送司機、回報里程與代墊' },
   { key: 'orders', label: '訂單與旅客', group: '每日作業', hint: '包車單、團體報名、旅客名冊、收款' },
   { key: 'issues', label: '異常與客訴', group: '每日作業', hint: '車輛故障、客訴、行程異動' },
+  { key: 'bookings', label: '線上預訂', group: '每日作業', hint: '官網送來的詢價與預訂，確認後轉訂單' },
+  { key: 'flights', label: '接送機看板', group: '每日作業', hint: '航班表定與實際時間、延誤後的時間推移' },
 
   { key: 'products', label: '行程商品', group: '行程與團體', hint: '路線模板、包車報價試算' },
   { key: 'tours', label: '出團梯次', group: '行程與團體', hint: '成團門檻、盈虧平衡、團位控管' },

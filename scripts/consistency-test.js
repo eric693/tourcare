@@ -10,6 +10,8 @@ const hos = require('../src/hos');
 const refund = require('../src/refund');
 const scheduling = require('../src/scheduling');
 const expiry = require('../src/expiry');
+const flights = require('../src/flights');
+const { quote } = require('../src/quote');
 
 let pass = 0, fail = 0;
 const eq = (name, a, b, tol = 0) => {
@@ -240,6 +242,95 @@ for (const o of db.prepare('SELECT * FROM orders').all()) {
   ok(`${o.order_no} 人數非負`, o.pax_adult >= 0 && o.pax_child >= 0 && o.pax_infant >= 0);
 }
 
+// ---------- 11b. 接送機：延誤時間與推移 ----------
+section('接送機：延誤分鐘數與航班看板一致');
+const boardFlights = flights.flightsOn('0000-01-01', '9999-12-31');
+for (const f of boardFlights) {
+  // 看板上的延誤分鐘數＝實際 − 表定，跟派車單自己算的必須是同一個數字
+  const raw = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(f.id);
+  eq(`${f.dispatch_no} 延誤分鐘數`, f.delay_min, flights.delayMin(raw));
+  ok(`${f.dispatch_no} 有航班號才會上看板`, !!raw.flight_no);
+  if (raw.actual_time) ok(`${f.dispatch_no} 有實際時間就必須有表定時間`, !!raw.sched_time,
+    '沒有表定時間就算不出延誤，也推不了時間');
+}
+for (const d of db.prepare("SELECT * FROM dispatches WHERE sched_time <> '' OR actual_time <> ''").all()) {
+  ok(`${d.dispatch_no} 填了航班時間就該有航班號`, !!d.flight_no);
+  if (d.flight_dir) ok(`${d.dispatch_no} 接送機方向合法`, ['arrival', 'departure'].includes(d.flight_dir));
+}
+
+// ---------- 11c. 驗車紀錄 ----------
+section('驗車：車輛一致、里程單調、照片檔案存在');
+const fs = require('fs');
+const path = require('path');
+const PHOTO_DIR = path.join(__dirname, '..', 'data', 'checks');
+for (const c of db.prepare('SELECT * FROM vehicle_checks').all()) {
+  ok(`驗車 #${c.id} 類別合法`, ['out', 'in'].includes(c.kind));
+  ok(`驗車 #${c.id} 油量在 0~100`, c.fuel_level >= 0 && c.fuel_level <= 100, String(c.fuel_level));
+  if (c.dispatch_id) {
+    const d = db.prepare('SELECT * FROM dispatches WHERE id = ?').get(c.dispatch_id);
+    ok(`驗車 #${c.id} 掛得到派車單`, !!d);
+    // 驗的必須是這張派車單上的那台車，否則交還車紀錄根本不是同一台車的
+    if (d && d.vehicle_id && c.vehicle_id) eq(`驗車 #${c.id} 車輛與派車單一致`, c.vehicle_id, d.vehicle_id);
+  }
+}
+// 同一張派車單的還車里程不可小於交車里程
+for (const g of db.prepare(`SELECT dispatch_id FROM vehicle_checks WHERE dispatch_id IS NOT NULL GROUP BY dispatch_id`).all()) {
+  const out = db.prepare("SELECT * FROM vehicle_checks WHERE dispatch_id = ? AND kind = 'out' ORDER BY check_at").get(g.dispatch_id);
+  const inn = db.prepare("SELECT * FROM vehicle_checks WHERE dispatch_id = ? AND kind = 'in' ORDER BY check_at DESC").get(g.dispatch_id);
+  if (out && inn && out.odo && inn.odo) {
+    ok(`派車 #${g.dispatch_id} 還車里程 ≥ 交車里程`, inn.odo >= out.odo, `${inn.odo} < ${out.odo}`);
+    ok(`派車 #${g.dispatch_id} 還車時間晚於交車`, inn.check_at >= out.check_at);
+  }
+}
+for (const ph of db.prepare('SELECT * FROM check_photos').all()) {
+  ok(`照片 #${ph.id} 檔案存在`, fs.existsSync(path.join(PHOTO_DIR, ph.file)), ph.file);
+  ok(`照片 #${ph.id} 型別合法`, ['photo', 'signature'].includes(ph.ptype));
+}
+// 一筆驗車紀錄最多一張簽名：兩張會讓人不知道哪一張才算數
+for (const g of db.prepare(`SELECT check_id, COUNT(*) n FROM check_photos WHERE ptype = 'signature' GROUP BY check_id`).all()) {
+  eq(`驗車 #${g.check_id} 簽名只有一張`, g.n, 1);
+}
+
+// ---------- 11d. 線上預訂 ----------
+section('線上預訂：金額、狀態與訂單的對應');
+for (const b of db.prepare('SELECT * FROM bookings').all()) {
+  ok(`${b.booking_no} 類別合法`, ['charter', 'transfer', 'tour'].includes(b.btype));
+  ok(`${b.booking_no} 狀態合法`, ['new', 'contacted', 'converted', 'rejected'].includes(b.status));
+  ok(`${b.booking_no} 有聯絡方式`, !!(b.phone || b.email || b.line_id));
+  ok(`${b.booking_no} 人數至少一位`, b.pax_adult + b.pax_child + b.pax_infant >= 1);
+  if (b.end_date) ok(`${b.booking_no} 結束日不早於出發日`, b.end_date >= b.start_date);
+  // 留存的試算明細加總必須等於當時報給客人的金額
+  if (b.quote_detail) {
+    let q = null;
+    try { q = JSON.parse(b.quote_detail); } catch { q = null; }
+    ok(`${b.booking_no} 試算明細可解析`, !!q);
+    if (q && Array.isArray(q.lines)) {
+      eq(`${b.booking_no} 明細加總＝報價金額`, q.lines.reduce((s, l) => s + l.amount, 0), q.total);
+      eq(`${b.booking_no} 報價金額＝存檔金額`, q.total, b.quote_amount);
+    }
+  }
+  // 已成單與訂單必須互相對得上，不能有「說成單了但找不到訂單」
+  if (b.status === 'converted') {
+    ok(`${b.booking_no} 已成單必有訂單`, !!b.order_id);
+    if (b.order_id) ok(`${b.booking_no} 對應訂單存在`,
+      !!db.prepare('SELECT id FROM orders WHERE id = ?').get(b.order_id));
+  } else {
+    ok(`${b.booking_no} 未成單就不該掛訂單`, !b.order_id);
+  }
+}
+// 報價引擎本身：同樣的輸入必須得到同樣的輸出，而且合計＝明細加總
+section('報價引擎：明細加總等於總價');
+for (const [label, input] of [
+  ['包車一日 4 人', { btype: 'charter', pax_adult: 4, start_date: '2030-01-01', end_date: '2030-01-01' }],
+  ['包車三日 12 人', { btype: 'charter', pax_adult: 12, start_date: '2030-01-01', end_date: '2030-01-03' }],
+  ['接送機來回 6 人', { btype: 'transfer', pax_adult: 6, start_date: '2030-01-01', round_trip: 1 }]
+]) {
+  const q = quote(input);
+  eq(`${label} 合計`, q.lines.reduce((s, l) => s + l.amount, 0), q.total);
+  eq(`${label} 重算一次結果相同`, quote(input).total, q.total);
+  ok(`${label} 車數足夠載完所有人`, q.cars * q.per_car >= q.pax, `${q.cars} 車 × ${q.per_car} 人 < ${q.pax} 人`);
+}
+
 // ---------- 12. 單號唯一 ----------
 section('單號：唯一性');
 for (const [t, c] of [['orders', 'order_no'], ['dispatches', 'dispatch_no'], ['tours', 'tour_code'], ['issues', 'issue_no']]) {
@@ -256,7 +347,11 @@ const orphans = [
   ['order_pax.order_id', 'SELECT COUNT(*) n FROM order_pax x LEFT JOIN orders o ON o.id=x.order_id WHERE o.id IS NULL'],
   ['dispatch_legs.dispatch_id', 'SELECT COUNT(*) n FROM dispatch_legs l LEFT JOIN dispatches d ON d.id=l.dispatch_id WHERE d.id IS NULL'],
   ['orders.tour_id', 'SELECT COUNT(*) n FROM orders o LEFT JOIN tours t ON t.id=o.tour_id WHERE o.tour_id IS NOT NULL AND t.id IS NULL'],
-  ['成本必須掛單或梯次', "SELECT COUNT(*) n FROM costs WHERE order_id IS NULL AND tour_id IS NULL"]
+  ['成本必須掛單或梯次', "SELECT COUNT(*) n FROM costs WHERE order_id IS NULL AND tour_id IS NULL"],
+  ['check_photos.check_id', 'SELECT COUNT(*) n FROM check_photos p LEFT JOIN vehicle_checks c ON c.id=p.check_id WHERE c.id IS NULL'],
+  ['vehicle_checks.dispatch_id', 'SELECT COUNT(*) n FROM vehicle_checks c LEFT JOIN dispatches d ON d.id=c.dispatch_id WHERE c.dispatch_id IS NOT NULL AND d.id IS NULL'],
+  ['bookings.order_id', 'SELECT COUNT(*) n FROM bookings b LEFT JOIN orders o ON o.id=b.order_id WHERE b.order_id IS NOT NULL AND o.id IS NULL'],
+  ['驗車必須掛派車單或車輛', 'SELECT COUNT(*) n FROM vehicle_checks WHERE dispatch_id IS NULL AND vehicle_id IS NULL']
 ];
 for (const [name, sql] of orphans) eq(name, db.prepare(sql).get().n, 0);
 ok('外鍵約束已開啟', db.pragma('foreign_keys', { simple: true }) === 1);

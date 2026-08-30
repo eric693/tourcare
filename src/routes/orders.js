@@ -3,8 +3,10 @@ const express = require('express');
 const { db, audit, nextSerial, today, shiftDate, getSetting } = require('../db');
 const { requireStaff } = require('../auth');
 const { orderPL } = require('../finance');
+const { checkTourCapacity } = require('../capacity');
 const { estimateOrder } = require('../refund');
 const notify = require('../notify');
+const infopack = require('../infopack');
 
 const router = express.Router();
 
@@ -34,23 +36,6 @@ function validate(o) {
   if (o.end_date && o.end_date < o.start_date) return '結束日不可早於出發日';
   if ((o.pax_adult + o.pax_child + o.pax_infant) < 1) return '至少要有 1 位旅客';
   if (o.amount < 0) return '團費不可為負數';
-  return null;
-}
-
-// 團位控管：報名數不可超過梯次上限。
-// 不擋的話，超賣要到出團前排房排位才會發現，那時候只能自己吞。
-function checkTourCapacity(tourId, addPax, excludeOrderId) {
-  if (!tourId) return null;
-  const t = db.prepare('SELECT * FROM tours WHERE id = ?').get(tourId);
-  if (!t) return '找不到這個出團梯次';
-  if (['cancelled', 'done'].includes(t.status)) return `梯次 ${t.tour_code} 已${t.status === 'done' ? '結團' : '取消'}，不能再收報名`;
-  if (!t.max_pax) return null;
-  const cur = db.prepare(`SELECT COALESCE(SUM(pax_adult + pax_child),0) AS n FROM orders
-                          WHERE tour_id = ? AND status NOT IN ('cancelled','inquiry') AND id <> ?`)
-    .get(tourId, excludeOrderId || 0).n;
-  if (cur + addPax > t.max_pax) {
-    return `梯次 ${t.tour_code} 團位上限 ${t.max_pax} 人，目前已 ${cur} 人，再加 ${addPax} 人會超賣`;
-  }
   return null;
 }
 
@@ -378,6 +363,38 @@ router.post('/orders/:id/notify', requireStaff('orders'), async (req, res) => {
     orderId: r.order.id
   });
   audit('staff', req.user.id, req.user.name, `發送行程通知：${r.order.order_no}（${out.status}）`);
+  res.json(out);
+});
+
+// ---- 出團資訊包與緊急聯絡卡 ----
+//
+// 出發前要給旅客的那一頁：什麼時間在哪裡上車、車牌與司機是誰、出事打給誰。
+// 資料本來就都在系統裡，只是散在四個地方；讓內勤每次自己抄一份到 LINE，
+// 遲早會抄錯一個車牌，或漏掉那支唯一打得通的電話。
+router.get('/orders/:id/infopack', requireStaff('orders'), (req, res) => {
+  const p = infopack.build(req.params.id);
+  if (!p) return res.status(404).json({ error: '找不到這張訂單' });
+  res.json(p);
+});
+
+router.get('/orders/:id/infopack-text', requireStaff('orders'), (req, res) => {
+  const r = infopack.text(req.params.id);
+  if (!r) return res.status(404).json({ error: '找不到這張訂單' });
+  res.json({ text: r.text, line_enabled: notify.enabled() });
+});
+
+router.post('/orders/:id/send-infopack', requireStaff('orders'), async (req, res) => {
+  const r = infopack.text(req.params.id);
+  if (!r) return res.status(404).json({ error: '找不到這張訂單' });
+  const o = r.pack.order;
+  const cust = db.prepare('SELECT * FROM customers WHERE id = (SELECT customer_id FROM orders WHERE id = ?)').get(o.id);
+  const out = await notify.send({
+    targetType: 'customer', targetId: cust ? cust.id : null,
+    targetName: o.customer_name, lineUid: cust ? cust.line_uid : '',
+    title: '出團資訊', body: req.body && req.body.text ? String(req.body.text) : r.text,
+    orderId: o.id
+  });
+  audit('staff', req.user.id, req.user.name, `發送出團資訊包：${o.order_no}（${out.status}）`);
   res.json(out);
 });
 

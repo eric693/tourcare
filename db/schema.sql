@@ -391,3 +391,86 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_notify_created ON notifications(created_at);
+
+-- ============ 交車／還車驗車紀錄 ============
+-- 車輛在什麼狀態交出去、又是什麼狀態還回來，沒有留下憑據的話，
+-- 事後只剩「你說我說」：刮痕是不是本來就有、油有沒有加回來、里程對不對。
+-- 客訴與保險理賠都卡在這一點，所以交還車各留一份紀錄，附照片與簽收。
+CREATE TABLE IF NOT EXISTS vehicle_checks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dispatch_id INTEGER,
+  vehicle_id INTEGER,
+  kind TEXT NOT NULL DEFAULT 'out',             -- out 交車（出車前）／in 還車（收車後）
+  check_at TEXT NOT NULL DEFAULT '',            -- 'YYYY-MM-DD HH:MM'
+  place TEXT NOT NULL DEFAULT '',               -- 交還車地點
+  odo INTEGER NOT NULL DEFAULT 0,               -- 當下里程
+  fuel_level INTEGER NOT NULL DEFAULT 100,      -- 油量％（0~100）
+  cleanliness TEXT NOT NULL DEFAULT '正常',     -- 良好／正常／需清潔
+  damage TEXT NOT NULL DEFAULT '',              -- 車損描述（空＝無新增車損）
+  items TEXT NOT NULL DEFAULT '',               -- 隨車配件清點，逗號分隔
+  signer_name TEXT NOT NULL DEFAULT '',         -- 簽收人（司機或旅客）
+  checker_id INTEGER,
+  checker_name TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  FOREIGN KEY (dispatch_id) REFERENCES dispatches(id) ON DELETE CASCADE,
+  FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL,
+  FOREIGN KEY (checker_id) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_check_dispatch ON vehicle_checks(dispatch_id);
+CREATE INDEX IF NOT EXISTS idx_check_vehicle ON vehicle_checks(vehicle_id, check_at);
+
+-- 驗車照片與簽名。檔案存在 data/checks/ 下，資料庫只留檔名與型別，
+-- 這樣資料庫檔案不會被照片撐大（備份是整檔複製的）。
+CREATE TABLE IF NOT EXISTS check_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  check_id INTEGER NOT NULL,
+  ptype TEXT NOT NULL DEFAULT 'photo',          -- photo 車況照／signature 簽收簽名
+  file TEXT NOT NULL,                           -- data/checks/ 下的檔名
+  mime TEXT NOT NULL DEFAULT 'image/jpeg',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  caption TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  FOREIGN KEY (check_id) REFERENCES vehicle_checks(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_photo_check ON check_photos(check_id);
+
+-- ============ 線上預訂 ============
+-- 官網送進來的詢價／預訂，先落在這張表，不直接變成訂單。
+-- 直接建訂單的話，網路上的機器人與亂填會混進正式單據裡，
+-- 訂單數、業績、應收帳款全部失真。內勤確認後才「轉為訂單」。
+CREATE TABLE IF NOT EXISTS bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_no TEXT NOT NULL UNIQUE,
+  btype TEXT NOT NULL DEFAULT 'charter',        -- charter 包車／transfer 接送機／tour 團體報名
+  product_id INTEGER,
+  tour_id INTEGER,
+  name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  line_id TEXT NOT NULL DEFAULT '',
+  start_date TEXT NOT NULL DEFAULT '',
+  end_date TEXT NOT NULL DEFAULT '',
+  days INTEGER NOT NULL DEFAULT 1,
+  pax_adult INTEGER NOT NULL DEFAULT 0,
+  pax_child INTEGER NOT NULL DEFAULT 0,
+  pax_infant INTEGER NOT NULL DEFAULT 0,
+  luggage INTEGER NOT NULL DEFAULT 0,
+  flight_no TEXT NOT NULL DEFAULT '',
+  pickup_point TEXT NOT NULL DEFAULT '',
+  dropoff_point TEXT NOT NULL DEFAULT '',
+  quote_amount INTEGER NOT NULL DEFAULT 0,      -- 送出當下系統試算的金額（伺服器端重算，不信前端）
+  quote_detail TEXT NOT NULL DEFAULT '',        -- JSON：試算的每一項，日後對得起來
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',           -- new 待處理／contacted 已聯繫／converted 已成單／rejected 婉拒或無效
+  order_id INTEGER,
+  handled_by TEXT NOT NULL DEFAULT '',
+  handled_at TEXT NOT NULL DEFAULT '',
+  reject_reason TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+  FOREIGN KEY (tour_id) REFERENCES tours(id) ON DELETE SET NULL,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_booking_status ON bookings(status, created_at);

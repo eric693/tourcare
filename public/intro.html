@@ -121,7 +121,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
     <div class="facts">
       <div><b>5 道</b><span>派車前自動閘門</span></div>
       <div><b>4 項</b><span>司機工時法規檢核</span></div>
-      <div><b>22 個</b><span>可逐一授權的模組</span></div>
+      <div><b>24 個</b><span>可逐一授權的模組</span></div>
       <div><b>國內外</b><span>包車、團體、出國團通用</span></div>
     </div>
   </div>
@@ -151,6 +151,38 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
         <div class="after"><h4>四項法規門檻自動檢核</h4>
           <p>連續駕車 4 小時、每日駕車 10 小時、班間休息 10 小時、連續出勤 6 日。排班當下就預警，事後有逐日明細可稽核。門檻是設定值，函釋變動時改設定就好。
           <span class="where">司機工時檢核</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>客人詢價要等回電</h4>
+          <p>網頁上只有一支電話與一張表單。客人填完等回電，等的時候就去問下一家了 —— 這一行大多數的單子是這樣掉的。</p></div>
+        <div class="after"><h4>送出之前就看得到價格</h4>
+          <p>官網預訂頁選好日期與人數，右邊即時算出報價，而且逐項攤開：幾天、幾台車、司機住宿幾晚。金額由伺服器計算，不是前端寫死的數字。送出的需求落在收件匣，內勤確認後才轉成訂單 —— 不會有亂填的資料混進正式帳裡。
+          <span class="where">線上預訂 ・ /book.html</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>班機延誤兩小時</h4>
+          <p>司機在機場空等，旅客打電話進來問人在哪，而這台車後面還接了三張單 —— 內勤要拿紙筆重排一次。</p></div>
+        <div class="after"><h4>回報實際時間，車跟著移</h4>
+          <p>派車單記著航班編號與表定時間。飛機落地後填入實際時間，這張派車單連同駕駛分段一起推移，並立刻重跑衝突檢查、列出同車同司機後面受影響的行程。後續的單子不會自動搬走——那是別的旅客約好的時間。
+          <span class="where">接送機看板</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>「這道刮痕本來就有」</h4>
+          <p>還車時客人說不是他撞的，司機說交車時沒有。沒有任何憑據，最後多半是公司自己吞，或是賠掉一個常客。</p></div>
+        <div class="after"><h4>交車還車各留一份紀錄</h4>
+          <p>里程、油量、隨車配件、車況照片與現場手寫簽名。照片在手機上就壓縮好再上傳，現場網路不好也傳得完。已完成出車卻沒有還車紀錄的，會出現在儀表板上。
+          <span class="where">派車單 ・ 驗車紀錄</span></p></div>
+      </div>
+
+      <div class="pain">
+        <div class="before"><h4>出事時旅客不知道打給誰</h4>
+          <p>行前通知只有一則 LINE，人在國外、時差六小時，公司電話沒人接。</p></div>
+        <div class="after"><h4>一頁帶著走的緊急聯絡卡</h4>
+          <p>出團資訊包把上車時間、車牌、司機電話，以及由近而遠的聯絡順序（領隊→當地聯絡人→24 小時專線）印在同一頁，可列印或發成 LINE。出國團還會附上護照效期與簽證的個別提醒。有聯絡人沒填電話時系統會擋著提醒——卡片上印一支打不通的號碼等於沒印。
+          <span class="where">訂單與旅客 ・ 出團資訊包</span></p></div>
       </div>
 
       <div class="pain">
@@ -223,7 +255,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
 <section class="alt" id="modules">
   <div class="wrap">
     <div class="eyebrow">MODULES</div>
-    <h2>22 個模組，可以逐一授權給不同職位</h2>
+    <h2>24 個模組，可以逐一授權給不同職位</h2>
     <p class="sub">
       每個帳號勾選哪些模組看得到，還可以再設成「唯讀」—— 看得到但改不了。
       伺服器端一併把關，不是只把按鈕藏起來。每一頁都有內建的操作說明，
@@ -232,12 +264,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
 
     <div class="mods">
       <div class="mod">
-        <h3>每日作業 <em>5</em></h3>
+        <h3>每日作業 <em>7</em></h3>
         <ul>
           <li><strong>營運儀表板</strong>：今天要出的車、出發前還沒做的事、這個月的錢。可切換基準日先看明天。</li>
           <li><strong>派車看板</strong>：車輛／司機時間軸，重疊標紅並分層堆疊，旁邊列出還沒派車的訂單。</li>
-          <li><strong>派車單</strong>：五道閘門檢查、駕駛分段（可自動排休息）、LINE 發送給司機。</li>
-          <li><strong>訂單與旅客</strong>：包車、團體報名、旅客名冊（國內外欄位不同）、收款、解約結算。</li>
+          <li><strong>派車單</strong>：五道閘門檢查、駕駛分段（可自動排休息）、LINE 發送給司機、交車還車驗車紀錄（照片與簽收）。</li>
+          <li><strong>訂單與旅客</strong>：包車、團體報名、旅客名冊（國內外欄位不同）、收款、解約結算、出團資訊包與緊急聯絡卡。</li>
+          <li><strong>接送機看板</strong>：航班表定與實際起降、延誤多久，一鍵把派車時間連同駕駛分段推移。</li>
+          <li><strong>線上預訂</strong>：官網送進來的詢價與預訂，確認後轉成訂單，來源記為官網。</li>
           <li><strong>異常與客訴</strong>：車輛故障、客訴、供應商問題，處理花費計入當月損益。</li>
         </ul>
       </div>
@@ -335,11 +369,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
     <div class="eyebrow">HOW IT WORKS</div>
     <h2>一張單從詢價到結案的完整動線</h2>
     <div class="flow">
+      <div class="step"><h4>官網送來需求</h4><p>客人在預訂頁看到逐項報價後送出，落在「線上預訂」收件匣。內勤聯繫確認後按「轉為訂單」。</p></div>
       <div class="step"><h4>建立訂單</h4><p>填客戶、出發日、人數與團費，狀態先放「詢價中」。團體報名選梯次，系統控管團位。</p></div>
       <div class="step"><h4>建旅客名冊</h4><p>國內團填身分證，出國團填護照與英文姓名。缺欄位或護照效期不足會即時提醒。</p></div>
       <div class="step"><h4>排車派人</h4><p>建立派車單，五道閘門即時檢查。拆出駕駛分段把休息排進去，發 LINE 給司機。</p></div>
       <div class="step"><h4>投保與收款</h4><p>產名冊送保、登錄保單；訂金尾款逐筆記帳，逾期自動進帳齡表。</p></div>
       <div class="step"><h4>登錄成本</h4><p>住宿、餐食、門票、機票掛在單或梯次上；代收轉付記得勾，稅務才算得對。</p></div>
+      <div class="step"><h4>行前資訊包</h4><p>把上車時間、車牌司機與緊急聯絡卡發給旅客；接送機留航班號，延誤時由系統推移時間。</p></div>
+      <div class="step"><h4>出車與驗車</h4><p>交車拍照簽收、還車記里程與車損，爭議時有憑據，理賠也拿得出東西。</p></div>
       <div class="step"><h4>出團與結案</h4><p>狀態每天自動推進，不必人工點。結束後損益、稅額、應收應付都已經算好。</p></div>
     </div>
   </div>

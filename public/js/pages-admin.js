@@ -164,7 +164,8 @@ App.page('settings', {
       '「司機工時門檻」預設是法規值，除非主管機關函釋變動，否則不要動。',
       '要真的發 LINE 就在「LINE 通知」貼上 Channel Access Token，存檔後改用實際發送。',
       '「下拉選項」是各頁面選單的內容（車型、成本類別、收款方式…），一行一項，改完重新整理生效。',
-      '契約修訂時按最下面的「編輯解約違約金級距」調整天數與比例。'
+      '契約修訂時按最下面的「編輯解約違約金級距」調整天數與比例。',
+      '要開官網預訂前，先把「線上預訂」的每車人數與標準車資調成自家的實際價格 —— 客人看到的金額是用這幾個數字算的。'
     ],
     notes: [
       'LINE Token 存好之後只會顯示「（已設定）」，不會再送回瀏覽器。',
@@ -220,6 +221,34 @@ App.page('settings', {
             ${UI.input('audit_retention_days', '稽核軌跡保留天數', { type: 'number', value: s.audit_retention_days })}
             ${UI.input('notify_retention_days', '通知紀錄保留天數', { type: 'number', value: s.notify_retention_days })}
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>線上預訂（官網 /book.html）</h3></div>
+          <div class="form-grid">
+            ${UI.select('booking_enabled', '開放線上預訂', [['1', '開放'], ['0', '暫停']], { value: s.booking_enabled || '1', plain: true })}
+            ${UI.input('booking_min_lead_days', '最少提前幾天才收單', { type: 'number', value: s.booking_min_lead_days })}
+            ${UI.input('booking_pax_per_car', '每車可載客數（不含司機）', { type: 'number', value: s.booking_pax_per_car })}
+            ${UI.input('booking_day_rate', '標準包車每車每日', { type: 'number', value: s.booking_day_rate })}
+            ${UI.input('booking_transfer_rate', '接送機每車單程', { type: 'number', value: s.booking_transfer_rate })}
+            ${UI.input('booking_driver_stay', '司機每晚住宿', { type: 'number', value: s.booking_driver_stay })}
+            ${UI.textarea('booking_notice', '預訂頁說明文字', { value: s.booking_notice || '', rows: 2 })}
+          </div>
+          <div class="muted">客人在官網看到的金額由伺服器用這幾個數字算出來，指定了行程就以該行程的建議售價為準。
+            送出的預訂會落在「線上預訂」收件匣，不會直接變成訂單。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>緊急聯絡與出團須知</h3></div>
+          <div class="form-grid">
+            ${UI.input('emergency_hotline', '24 小時緊急專線', { value: s.emergency_hotline || '', placeholder: '出團資訊包上印的那一支' })}
+            ${UI.input('company_phone', '公司電話', { value: s.company_phone || '' })}
+            ${UI.input('company_line', '公司 LINE 官方帳號', { value: s.company_line || '' })}
+            ${UI.input('passport_min_months', '出國團護照效期須大於（月）', { type: 'number', value: s.passport_min_months })}
+            ${UI.textarea('local_notes_domestic', '國內團注意事項（一行一項）', { value: s.local_notes_domestic || '', rows: 4 })}
+            ${UI.textarea('local_notes_abroad', '出國團注意事項（一行一項）', { value: s.local_notes_abroad || '', rows: 5 })}
+          </div>
+          <div class="muted">這幾項會印在訂單的「出團資訊包」上。緊急專線沒填就退而用公司電話 —— 卡片上印一支打不通的號碼等於沒印。</div>
         </div>
 
         <div class="card">

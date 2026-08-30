@@ -5,6 +5,7 @@ const { requireStaff } = require('../auth');
 const F = require('../finance');
 const hos = require('../hos');
 const expiry = require('../expiry');
+const flights = require('../flights');
 
 const router = express.Router();
 
@@ -89,6 +90,25 @@ router.get('/dashboard', requireStaff('dashboard'), (req, res) => {
       return null;
     }).filter(Boolean);
 
+  // 今天的接送機航班：延誤與尚未確認起降時間的，要在出車前就處理掉
+  const todayFlights = flights.flightsOn(t, t);
+
+  // 線上預訂收件匣：官網送進來還沒有人處理的
+  const newBookings = db.prepare(`
+    SELECT id, booking_no, name, phone, btype, start_date, pax_adult + pax_child + pax_infant AS pax,
+           quote_amount, created_at
+    FROM bookings WHERE status = 'new' ORDER BY created_at DESC LIMIT 20`).all();
+
+  // 已完成出車但沒留還車紀錄：車況與里程沒人簽收，之後有爭議就沒有憑據
+  const missingCheck = db.prepare(`
+    SELECT d.id, d.dispatch_no, d.dispatch_date, v.plate, dr.name AS driver_name
+    FROM dispatches d
+    LEFT JOIN vehicles v ON v.id = d.vehicle_id
+    LEFT JOIN drivers dr ON dr.id = d.driver_id
+    WHERE d.status = 'done' AND d.vehicle_id IS NOT NULL AND d.dispatch_date BETWEEN ? AND ?
+      AND NOT EXISTS (SELECT 1 FROM vehicle_checks c WHERE c.dispatch_id = d.id AND c.kind = 'in')
+    ORDER BY d.dispatch_date DESC LIMIT 20`).all(shiftDate(t, -7), t);
+
   const expiries = expiry.scan();
   const hosRows = hos.overview(shiftDate(t, -13), t);
   const hosViolations = hosRows.filter(r => r.high > 0 || r.normal > 0);
@@ -105,10 +125,18 @@ router.get('/dashboard', requireStaff('dashboard'), (req, res) => {
       week_dispatch: count(`SELECT COUNT(*) n FROM dispatches WHERE dispatch_date BETWEEN ? AND ? AND status <> 'cancelled'`, w.start, w.end),
       open_orders: count(`SELECT COUNT(*) n FROM orders WHERE status IN ('confirmed','ongoing')`),
       inquiry: count(`SELECT COUNT(*) n FROM orders WHERE status = 'inquiry'`),
+      new_bookings: newBookings.length,
+      today_flights: todayFlights.length,
       open_issues: count(`SELECT COUNT(*) n FROM issues WHERE status <> 'closed'`)
     },
+    today_flights: todayFlights,
     alerts: {
       undispatched,
+      new_bookings: newBookings,
+      // 延誤超過 15 分鐘才提醒：飛機晚個幾分鐘是常態，每一班都跳提醒等於沒有提醒
+      flights_delayed: todayFlights.filter(f => f.delay_min >= 15 || f.flight_status === 'cancelled'),
+      flights_unconfirmed: todayFlights.filter(f => !f.actual_time && f.flight_status !== 'cancelled'),
+      checks_missing: missingCheck,
       unsent,
       uninsured,
       tours_short: tourAlerts.filter(x => x.min_pax > x.pax).map(x => ({ ...x, short: x.min_pax - x.pax,

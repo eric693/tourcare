@@ -8,7 +8,8 @@ App.page('dashboard', {
     steps: [
       '先看「今日出車」確認每一趟都有車有司機，狀態是否已發給司機。',
       '再看警示區：未派車、未發送、未投保、未達成團、證照到期、工時違規、逾期款項。',
-      '每一列都可以點過去處理，處理完回來重新整理，該列就會消失。'
+      '每一列都可以點過去處理，處理完回來重新整理，該列就會消失。',
+      '有接送機任務時，上方會多一張「今日接送機」表：飛機落地後把實際時間填回去（在接送機看板），後面的時間才會跟著推移。'
     ],
     notes: [
       '「未投保」是出團前十四天內、還沒有任何一張已投保保單的訂單，這是旅行社最不能漏的一項。',
@@ -55,6 +56,8 @@ App.page('dashboard', {
         ${kpi('本月毛利', UI.fmtMoney(M.month_pl.gross), `營收 ${UI.fmtMoney(M.month_pl.revenue)}`, M.month_pl.gross < 0 ? 'danger' : '')}
         ${kpi('應收未收', UI.fmtMoney(M.receivable_total), `應付未付 ${UI.fmtMoney(M.payable_total)}`, M.receivable_total > 0 ? 'warn' : '')}
         ${kpi('待處理異常', d.counts.open_issues + ' 件', '客訴、故障、行程異動', d.counts.open_issues ? 'warn' : '')}
+        ${kpi('線上預訂待處理', d.counts.new_bookings + ' 筆', '官網送來的詢價', d.counts.new_bookings ? 'warn' : '')}
+        ${kpi('今日接送機', d.counts.today_flights + ' 班', '延誤時要記得推移時間')}
       </div>
 
       <div class="card">
@@ -72,7 +75,34 @@ App.page('dashboard', {
           </tr>`), '今天沒有排定的行程')}
       </div>
 
+      ${d.today_flights.length ? `<div class="card">
+        <div class="card-head"><h3>今日接送機</h3></div>
+        ${UI.table(['航班', '表定', '實際', '延誤', '出車', '車輛／司機', '旅客', '接送點'],
+          d.today_flights.map(f => `<tr>
+            <td><a href="#flights">${UI.esc(f.flight_no)}</a><div class="muted">${UI.esc(f.dir_label)}${f.terminal ? '／' + UI.esc(f.terminal) : ''}</div></td>
+            <td class="nowrap">${UI.hhmm(f.sched_time) || '—'}</td>
+            <td class="nowrap">${UI.hhmm(f.actual_time) || '<span class="muted">未確認</span>'}</td>
+            <td>${f.delay_min > 0 ? UI.tag('延 ' + UI.dur(f.delay_min), 'danger') : f.delay_min < 0 ? UI.tag('早 ' + UI.dur(-f.delay_min), 'ok') : '—'}</td>
+            <td class="nowrap">${UI.hhmm(f.start_at)}</td>
+            <td>${UI.esc(f.plate || '未指派')}<div class="muted">${UI.esc(f.driver_name || '未指派司機')}</div></td>
+            <td>${UI.esc(f.customer_name || '—')}</td>
+            <td>${UI.esc(f.pickup_point || f.dropoff_point || '—')}</td>
+          </tr>`), '今天沒有接送機任務')}
+      </div>` : ''}
+
       <div class="grid-2">
+        ${alertCard('線上預訂待處理', A.new_bookings,
+          r => `${UI.esc(r.booking_no)}　${UI.esc(r.name)}　${r.start_date}（${r.pax} 人）${UI.fmtMoney(r.quote_amount)}`,
+          '', () => '#bookings')}
+        ${alertCard('航班延誤或取消', A.flights_delayed,
+          r => `${UI.esc(r.flight_no)}　${UI.esc(r.dir_label)}　${r.flight_status === 'cancelled' ? '航班取消' : '延誤 ' + UI.dur(r.delay_min)}　${UI.esc(r.customer_name || '')}`,
+          '', () => '#flights')}
+        ${alertCard('接送機尚未確認起降時間', A.flights_unconfirmed,
+          r => `${UI.esc(r.flight_no)}　表定 ${UI.hhmm(r.sched_time) || '未填'}　${UI.esc(r.customer_name || '')}`,
+          '', () => '#flights')}
+        ${alertCard('出車已完成但沒有還車紀錄', A.checks_missing,
+          r => `${r.dispatch_date}　${UI.esc(r.dispatch_no)}　${UI.esc(r.plate || '')}　${UI.esc(r.driver_name || '')}`,
+          '', r => `#dispatches?id=${r.id}`)}
         ${alertCard('已成立卻還沒派車', A.undispatched,
           r => `${r.start_date}　${UI.esc(r.order_no)}　${UI.esc(r.customer_name)}（${r.pax} 人）`,
           '', r => `#orders?id=${r.id}`)}
